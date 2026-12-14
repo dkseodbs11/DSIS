@@ -348,7 +348,7 @@ dialog::backdrop{background:rgba(17,17,17,.32)}
 .a-main.run{animation:attractShow 4.5s both}
 @keyframes attractShow{from{opacity:0;animation-timing-function:cubic-bezier(.22,1,.36,1)}14%{opacity:1;animation-timing-function:linear}90%{opacity:1;animation-timing-function:ease-in}to{opacity:0}}
 #aImg{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;background:#141414}
-#aImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:none;rotate:0deg;transform:scale(1);animation:lookZoom 5s ease-out forwards}
+#aImg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:none;rotate:0deg;transform:scale(1);animation:lookZoom 5s ease-out forwards}
 @keyframes lookZoom{from{transform:scale(1)}to{transform:scale(1.06)}}
 #aImg .ground{display:none}
 .a-scrim-t{position:absolute;top:0;left:0;right:0;height:180px;background:linear-gradient(rgba(10,10,12,.64),rgba(10,10,12,.22) 60%,transparent);pointer-events:none;z-index:2}
@@ -481,6 +481,16 @@ dialog{scrollbar-width:none}
 .card,.spot{background:#fff!important}
 .card .box,.spot .box,.reco .box,.bc-top .box{background:#fff!important;border:0!important;border-radius:0!important;box-shadow:none!important}
 .card .box img,.spot .box img,.reco .box img,.bc-top .box img{background:#fff!important;filter:none!important;mix-blend-mode:normal!important;box-shadow:none!important;object-fit:contain!important}
+
+/* Original embedded images: no JPEG recompression, filters, overlays or shadows. */
+.embedded-preview-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+.embedded-preview-grid button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:7px;min-width:0;background:#fff;color:#161616;border:1px solid #ddd;border-radius:12px;padding:8px;cursor:pointer;box-shadow:none}
+.embedded-preview-grid button[aria-pressed="true"]{outline:2px solid #111;outline-offset:0}
+.embedded-preview-grid img{display:block;width:100%;height:115px;object-fit:contain;background:#fff;filter:none!important;box-shadow:none!important;mix-blend-mode:normal!important}
+.embedded-preview-grid .preview-label{font-size:11px;line-height:1.4;text-align:center;overflow-wrap:anywhere}
+#spotImg img{object-fit:contain!important;filter:none!important;mix-blend-mode:normal!important;box-shadow:none!important}
+#spotImg .ground,#spotImg .aura{display:none!important}
+@media(max-width:640px){.embedded-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.embedded-preview-grid img{height:90px}}
 </style>
 </head>
 <body>
@@ -507,7 +517,7 @@ dialog{scrollbar-width:none}
         </div>
       </div>
       <div class="seg tabs" id="tabs" role="group" aria-label="카테고리"></div>
-      <div class="shelf-sec"><h2 id="catTitle"><span id="catName"></span><span class="seg" id="shelf" role="group" aria-label="추천 목록"><button data-shelf="top5">TOP 5</button><button data-shelf="recommended">송도 TOP 5</button></span><span class="seg" id="gender" role="group" aria-label="성별 필터"><button data-gender="all">전체</button><button data-gender="men">남성</button><button data-gender="women">여성</button><button data-gender="kids">키즈</button></span><button type="button" id="big295Btn" data-big295="1" aria-pressed="false" aria-label="295mm 이상 빅사이즈 필터">295+</button><button id="refreshBtn" data-act="refresh"><i aria-hidden="true">↻</i>새로고침</button></h2><div class="cards" id="cards"></div><div class="rail" id="rail" role="group" aria-label="상품 순번"></div></div>
+      <div class="shelf-sec"><h2 id="catTitle"><span id="catName"></span><span class="seg" id="shelf" role="group" aria-label="추천 목록"><button data-shelf="top5">TOP 5</button><button data-shelf="recommended">송도 TOP 5</button></span><span class="seg" id="gender" role="group" aria-label="성별 필터"><button data-gender="all">전체</button><button data-gender="men">남성</button><button data-gender="women">여성</button><button data-gender="kids">키즈</button></span><button type="button" id="big295Btn" data-big295="1" aria-pressed="false" aria-label="295mm 이상 빅사이즈 필터">295+</button><button id="refreshBtn" data-act="refresh"><i aria-hidden="true">↻</i>새로고침</button></h2><div class="cards" id="cards"></div><div class="rail" id="rail" role="group" aria-label="상품 순번"></div><div id="embeddedPreviewGrid" class="embedded-preview-grid" aria-label="TOP 5 제품 이미지 미리보기"></div></div>
       <div class="spot">
         <span class="box" id="spotImg"></span>
         <div id="spotTxt" aria-live="polite"></div>
@@ -1208,6 +1218,14 @@ const press=(el,i)=>{el.style.setProperty('--i',i);[...el.children].forEach((b,k
 // reading offsetWidth between remove and add makes the CSS animation start over
 const replay=(el,c)=>{el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
 
+function renderEmbeddedPreview(list){
+ const target=document.getElementById('embeddedPreviewGrid');if(!target)return;
+ target.innerHTML=list.slice(0,5).map((p,i)=>`<button type="button" data-preview-index="${i}" aria-pressed="${idx===i}"><img loading="lazy" decoding="async" src="${esc(img(p))}" alt="${esc(p.name||p.ko||p.sku)}"><span class="preview-label">${i+1}. ${esc(p.name||p.ko||p.sku)}</span></button>`).join('');
+}
+document.getElementById('embeddedPreviewGrid').addEventListener('click',e=>{
+ const b=e.target.closest('[data-preview-index]');if(!b)return;
+ idx=Number(b.dataset.previewIndex);szOf=null;render();
+});
 function render(){
   const list=visibleList();
   if(idx>=list.length)idx=0;
@@ -1500,14 +1518,12 @@ const ATTRACT_I18N=[
 ];
 function showSlide(n){
   slide=n%show.length;
-  const {p}=show[slide],m=LOOKBOOK_META[p.sku];
-  const fallback=LOOKBOOK_IMGS[p.sku]||img(p);
-  const pos=m?.pos||'50% 20%';
+  const {p}=show[slide],m=null;
+  const fallback=img(p); // original image embedded in the HTML
+  const pos='50% 50%';
   $('#aImg').innerHTML=`<img src="${esc(fallback)}" alt="" style="object-position:${pos}">`;
-  const hi=lbUrl(p.sku);
-  if(hi){const im=$('#aImg img');im.onerror=()=>{im.onerror=null;if(im.src!==fallback)im.src=fallback};im.src=hi}
-  const next=show[(slide+1)%show.length].p,nextLb=lbUrl(next.sku);
-  if(nextLb)new Image().src=nextLb;
+  const next=show[(slide+1)%show.length].p;
+  if(next) new Image().src=img(next);
   const num=String(slide+1).padStart(2,'0'),tot=String(show.length).padStart(2,'0');
   $('#aCount').textContent=`${num} / ${tot}`;
   const li=slide%ATTRACT_I18N.length,tr=ATTRACT_I18N[li];
@@ -1537,9 +1553,10 @@ const ACT={
     if(lang!=='ko'){lang='ko';applyLang()}
     // items staff added have no Nike.com size list, so nothing says they can be ordered
     const orderable=allItems().filter(({p})=>p.sizes?.some(s=>s.avail));
-    const lbOrder=Object.keys(LOOKBOOK_META);
-    const lbItems=lbOrder.map(sku=>orderable.find(({p})=>p.sku===sku)).filter(Boolean);
-    show=lbItems.length?lbItems:orderable;
+    // Seven distinct product slides from the embedded TOP5, rotating every 4.5 seconds.
+    const candidates=CATS.flatMap(c=>data[c].map((p,i)=>({p,c,i,m:'top5'})));
+    const unique=new Set();
+    show=candidates.filter(x=>{if(!x.p?.sku||unique.has(x.p.sku))return false;unique.add(x.p.sku);return true}).slice(0,7);
     if(!show.length)return toast('주문 가능한 상품이 없어 대기 화면을 열 수 없습니다');
     $('#attract').showModal();showSlide(0);
   },
