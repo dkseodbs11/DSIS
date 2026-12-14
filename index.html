@@ -1407,23 +1407,27 @@ function saveCount(c){try{localStorage.setItem(CNT_KEY,JSON.stringify(c))}catch{
 // Local tablet photo upload. Images are resized to reduce localStorage quota pressure.
 async function saveTabletPhoto(input){
  const file=input.files?.[0];if(!file)return;
- if(!file.type.startsWith('image/')){alert('이미지 파일을 선택하세요.');return;}
+ if(!(file.type.startsWith('image/')||/\.(avif|heic|heif|jpe?g|jfif|png|webp|gif|bmp|tiff?)$/i.test(file.name))){alert('갤러리의 이미지 파일을 선택하세요.');return;}
  if(file.size>20*1024*1024){alert('20MB 이하 사진을 선택하세요.');return;}
- const c=$('#editCat').value, i=Number(input.dataset.photo), p=getShelfList(c)[i];
- if(!p)return;
+ const c=$('#editCat').value,i=Number(input.dataset.photo),p=getShelfList(c)[i];if(!p)return;
  const previous=p.imageUrl;
+ let objectUrl;
  try{
-  const bitmap=await createImageBitmap(file);
-  const scale=Math.min(1,720/Math.max(bitmap.width,bitmap.height));
-  const canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-  const ctx=canvas.getContext('2d');if(!ctx)throw Error('이미지 처리 불가');
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
-  p.imageUrl=canvas.toDataURL('image/jpeg',0.72);
-  if(!persist()){p.imageUrl=previous;persist();throw Error('저장 공간 부족');}
-  render();editor();alert('제품 사진이 이 패드에 저장되었습니다.');
+  objectUrl=URL.createObjectURL(file);
+  const image=new Image();
+  await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=()=>reject(new Error('이 패드 브라우저가 이 이미지 형식을 열지 못합니다. 갤러리에서 JPG 또는 PNG로 저장해 다시 선택하세요.'));image.src=objectUrl;});
+  const w=image.naturalWidth,h=image.naturalHeight;
+  if(!w||!h)throw Error('이미지 크기를 확인할 수 없습니다.');
+  const scale=Math.min(1,480/Math.max(w,h));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('이미지 변환을 지원하지 않습니다.');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+  p.imageUrl=canvas.toDataURL('image/jpeg',0.58);
+  if(!p.imageUrl.startsWith('data:image/jpeg'))throw Error('사진 변환에 실패했습니다.');
+  if(!persist()){p.imageUrl=previous;throw Error('패드 브라우저 저장 공간이 부족합니다.');}
+  render();editor();alert('사진 저장 완료! 이 패드에만 적용됩니다.');
  }catch(e){p.imageUrl=previous;alert('사진 저장 실패: '+e.message);}
+ finally{if(objectUrl)URL.revokeObjectURL(objectUrl);input.value='';}
 }
 document.addEventListener('change',e=>{if(e.target.matches('#editRows input[data-photo]'))saveTabletPhoto(e.target);});
 function editor(){
@@ -1431,7 +1435,7 @@ function editor(){
   [...$('#editCat').options].forEach(o=>o.text=o.value.toUpperCase()+' '+SHELF[shelfMode]);
   const f=(p,k,l,cls='',type='text')=>`<label class="${cls}">${l}<input class="field" type="${type}" data-f="${k}" value="${esc(p[k])}"${k==='barcode'?' placeholder="비우면 사이즈별 UPC"':''}></label>`;
   const tog=(p,i)=>`<div class="full"><p class="note" style="margin:0">사이즈를 탭하면 주문가능 / 품절이 바로 바뀝니다</p><div class="sizes tog" data-i="${i}" role="group" aria-label="주문 가능 사이즈">${sizesOf(p,c).map(s=>`<button data-tog="${esc(s.label)}" aria-pressed="${s.avail}">${esc(s.label)}</button>`).join('')}</div></div>`;
-  $('#editRows').innerHTML=getShelfList(c).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
+  $('#editRows').innerHTML=getShelfList(c).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*,.avif,.heic,.heif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.tif,.tiff" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
 }
 
 /* attract screen: a modal dialog, so a refresh in progress waits for it like for any other sheet */
