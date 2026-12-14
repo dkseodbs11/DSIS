@@ -555,7 +555,15 @@ dialog{scrollbar-width:none}
   <div id="s1">
     <div class="idle"><span>대기 화면 시간</span><div class="seg" id="idleSeg" style="--n:4" role="group" aria-label="대기 화면 시간"><button data-idle="30">30초</button><button data-idle="45">45초</button><button data-idle="60">60초</button><button data-idle="0">끄기</button></div><button class="pill" data-act="attract">미리보기</button></div>
     <select class="field" id="editCat" aria-label="편집 카테고리"><option value="footwear"></option><option value="apparel"></option><option value="equipment"></option></select>
-    <div id="editRows"></div>
+    <div id="editRows"></div><section id="songdoScreenSettings" style="margin:16px 0;padding:14px;border:1px solid #777;border-radius:12px">
+<h3 style="margin:0 0 10px">화면 설정 · 이 패드에 저장</h3>
+<label style="display:block;margin:8px 0">매장 표시 이름<input class="field" id="screenStoreName" style="display:block;width:100%;box-sizing:border-box"></label>
+<label style="display:block;margin:8px 0">안내 문구<textarea class="field" id="screenNotice" rows="3" style="display:block;width:100%;box-sizing:border-box"></textarea></label>
+<label style="display:block;margin:8px 0">메인 배지 문구<input class="field" id="screenBadge" style="display:block;width:100%;box-sizing:border-box"></label>
+<label style="display:block;margin:8px 0">메인 설명<input class="field" id="screenDetail" style="display:block;width:100%;box-sizing:border-box"></label>
+<button class="btn w" type="button" id="screenSave">화면 설정 저장</button>
+<p id="screenSaveStatus" role="status" aria-live="polite" style="font-size:13px">제품과 화면 변경은 이 패드에만 저장됩니다.</p>
+</section>
     <div class="two"><button class="btn w" data-act="add">+ 상품 추가</button><button class="btn" data-act="restore">기본값 복원</button></div>
   </div>
   <div id="s2" hidden>
@@ -1396,12 +1404,34 @@ const today=()=>new Date().toLocaleDateString('sv'); // local date, YYYY-MM-DD
 function count(){try{const c=JSON.parse(localStorage.getItem(CNT_KEY));if(c&&c.d===today())return c}catch{}return{d:today(),a:0,o:0}}
 function renderCount(c=count()){$('#na').textContent=c.a;$('#no').textContent=c.o;$('#nr').textContent=c.a?Math.round(c.o/c.a*100)+'%':'0%'}
 function saveCount(c){try{localStorage.setItem(CNT_KEY,JSON.stringify(c))}catch{}renderCount(c)}
+// Local tablet photo upload. Images are resized to reduce localStorage quota pressure.
+async function saveTabletPhoto(input){
+ const file=input.files?.[0];if(!file)return;
+ if(!file.type.startsWith('image/')){alert('이미지 파일을 선택하세요.');return;}
+ if(file.size>20*1024*1024){alert('20MB 이하 사진을 선택하세요.');return;}
+ const c=$('#editCat').value, i=Number(input.dataset.photo), p=getShelfList(c)[i];
+ if(!p)return;
+ const previous=p.imageUrl;
+ try{
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,720/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('이미지 처리 불가');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+  p.imageUrl=canvas.toDataURL('image/jpeg',0.72);
+  if(!persist()){p.imageUrl=previous;persist();throw Error('저장 공간 부족');}
+  render();editor();alert('제품 사진이 이 패드에 저장되었습니다.');
+ }catch(e){p.imageUrl=previous;alert('사진 저장 실패: '+e.message);}
+}
+document.addEventListener('change',e=>{if(e.target.matches('#editRows input[data-photo]'))saveTabletPhoto(e.target);});
 function editor(){
   const c=$('#editCat').value;
   [...$('#editCat').options].forEach(o=>o.text=o.value.toUpperCase()+' '+SHELF[shelfMode]);
   const f=(p,k,l,cls='',type='text')=>`<label class="${cls}">${l}<input class="field" type="${type}" data-f="${k}" value="${esc(p[k])}"${k==='barcode'?' placeholder="비우면 사이즈별 UPC"':''}></label>`;
   const tog=(p,i)=>`<div class="full"><p class="note" style="margin:0">사이즈를 탭하면 주문가능 / 품절이 바로 바뀝니다</p><div class="sizes tog" data-i="${i}" role="group" aria-label="주문 가능 사이즈">${sizesOf(p,c).map(s=>`<button data-tog="${esc(s.label)}" aria-pressed="${s.avail}">${esc(s.label)}</button>`).join('')}</div></div>`;
-  $('#editRows').innerHTML=getShelfList(c).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
+  $('#editRows').innerHTML=getShelfList(c).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
 }
 
 /* attract screen: a modal dialog, so a refresh in progress waits for it like for any other sheet */
@@ -1522,7 +1552,7 @@ document.addEventListener('click',e=>{
   else if(d.stab){press(t.parentNode,[...t.parentNode.children].indexOf(t));['s1','s2','s3'].forEach(id=>$('#'+id).hidden=id!==d.stab)}
   else if(d.save){
     const c=$('#editCat').value,p=getShelfList(c)[+d.save],old=p.sku;
-    t.closest('.edit').querySelectorAll('input').forEach(n=>{
+    t.closest('.edit').querySelectorAll('input[data-f]').forEach(n=>{
       const k=n.dataset.f,v=k==='price'?Math.max(0,+n.value||0):n.value.trim();
       if(v!==(p[k]??''))p.edited=[...new Set([...p.edited||[],k])];
       p[k]=v;
@@ -1531,7 +1561,7 @@ document.addEventListener('click',e=>{
       // another product's sizes would draw another product's UPC
       const n=known(c,p.sku);
       p.nikeUrl=n?n.nikeUrl:nike(p.sku);p.sizes=n&&clone(n.sizes);p.stockUpdated=n&&n.stockUpdated;p.ko=n?.ko;p.subtitle=n?.subtitle;
-      delete p.stockBy;delete p.imageUrl;szOf=null;editor();
+      delete p.stockBy;szOf=null;editor();
     }
     if(persist()){render();alert('저장되었습니다!')}
   }
@@ -1595,10 +1625,27 @@ async function silentSync(){
   }catch{}
 }
 if(location.protocol!=='file:'){
-  setTimeout(silentSync,150);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')silentSync()});
-  setInterval(()=>{if(document.visibilityState==='visible')silentSync()},10*60000); // screen left on all day: check the stock file every 10 min
+  /* Local STAFF edition: automatic external stock sync disabled */
+  
+   // screen left on all day: check the stock file every 10 min
 }
+</script>
+
+<script>
+(()=>{
+'use strict';
+const byId=id=>document.getElementById(id);
+const inputs=[['screenStoreName','name_ko'],['screenNotice','notice'],['screenBadge','contextBadge'],['screenDetail','contextDetail']];
+function fill(){for(const [id,key] of inputs){const el=byId(id);if(el)el.value=data.store[key]||'';}}
+const staff=byId('staff');
+if(staff){staff.addEventListener('click',e=>{if(e.target.closest('[data-act="staff"]'))fill();});
+const watcher=new MutationObserver(()=>{if(staff.open)fill()});watcher.observe(staff,{attributes:true,attributeFilter:['open']});}
+byId('screenSave').addEventListener('click',()=>{
+ for(const [id,key] of inputs)data.store[key]=byId(id).value.trim();
+ const ok=persist();render();
+ byId('screenSaveStatus').textContent=ok===false?'저장 실패: 브라우저 저장 공간을 확인하세요.':'저장 완료 · 이 패드에 적용되었습니다.';
+});
+})();
 </script>
 </body>
 </html>
