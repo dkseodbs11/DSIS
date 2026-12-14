@@ -1125,7 +1125,7 @@ function allItems(){
   const seen=new Set();
   return Object.keys(SHELF).flatMap(m=>CATS.flatMap(c=>getShelfList(c,m).map((p,i)=>({m,c,i,p})))).filter(({p})=>!seen.has(p.sku)&&seen.add(p.sku));
 }
-const sizesOf=(p,c=cat)=>p.sizes||SIZES[c].map(label=>({label,avail:true}));
+const sizesOf=(p,c=cat)=>(Array.isArray(p?.sizes)&&p.sizes.length?p.sizes:(SIZES[c]||SIZES.footwear).map(label=>({label,avail:true})));
 const center=el=>{const b=el.querySelector('[aria-pressed=true]');if(b)el.scrollLeft=b.offsetLeft-(el.clientWidth-b.offsetWidth)/2};
 function stock(p,S){
   const n=S.filter(s=>s.avail).length,t=T();
@@ -1170,7 +1170,7 @@ function render(){
   if(szOf!==p.sku||!S.some(s=>s.avail&&s.label===sz)){
     szOf=p.sku;
     const prefBig=cat==='footwear'&&big295Mode&&S.find(s=>s.avail&&parseInt(s.label,10)>=295);
-    sz=(prefBig||S.find(s=>s.avail)||S[0]).label;
+    sz=(prefBig||S.find(s=>s.avail)||S[0]||{label:''}).label;
   }
   const oldPic=$('#spotImg img');
   const picSrc=p.imageUrl||IMGS[p.sku]||VAR_IMGS[p.sku]||img(b);
@@ -1425,7 +1425,8 @@ async function saveTabletPhoto(input){
   p.imageUrl=canvas.toDataURL('image/jpeg',0.58);
   if(!p.imageUrl.startsWith('data:image/jpeg'))throw Error('사진 변환에 실패했습니다.');
   if(!persist()){p.imageUrl=previous;throw Error('패드 브라우저 저장 공간이 부족합니다.');}
-  render();editor();alert('사진 저장 완료! 이 패드에만 적용됩니다.');
+  try{render();editor();}catch(uiError){console.error('Photo saved, UI refresh error',uiError);}
+  alert('사진 저장 완료! 이 패드에만 적용됩니다.');
  }catch(e){p.imageUrl=previous;alert('사진 저장 실패: '+e.message);}
  finally{if(objectUrl)URL.revokeObjectURL(objectUrl);input.value='';}
 }
