@@ -579,7 +579,13 @@ dialog{scrollbar-width:none}
 <button type="button" data-edit-shelf="top5" aria-pressed="true">TOP 5 편집</button>
 <button type="button" data-edit-shelf="recommended" aria-pressed="false">송도 TOP 5 편집</button>
 </div><input type="hidden" id="editShelf" value="top5">
-<div id="editShelfHeading" role="status" style="font-weight:700;margin:8px 0">TOP 5 전용 편집</div>
+<section id="sportGuideEditor" style="margin:16px 0;padding:14px;border:1px solid #aaa;border-radius:12px">
+<h3 style="margin:0 0 8px">종목별 신발 가이드 편집</h3>
+<p style="font-size:12px;opacity:.8">러닝 · 축구 · 테니스 · 농구 · 트레이닝의 추천 제품을 개별 수정합니다. 이 패드에 저장됩니다.</p>
+<label style="display:block;margin:8px 0">종목 선택<select class="field" id="guideEditSport" style="width:100%"><option value="running">러닝</option><option value="football">축구</option><option value="tennis">테니스</option><option value="basketball">농구</option><option value="training">트레이닝</option></select></label>
+<div id="guideEditRows"></div><div id="guideEditStatus" role="status" style="font-size:12px;margin-top:8px"></div>
+</section>
+<div id="genderEditControl" style="display:none;margin:10px 0"><label>송도 TOP 5 대상 <select class="field" id="editGender"><option value="all">전체</option><option value="men">남성</option><option value="women">여성</option><option value="kids">키즈</option></select></label><p style="font-size:12px">FW / AP / EQ 각각 성별 추천 목록을 별도로 관리합니다.</p></div><div id="editShelfHeading" role="status" style="font-weight:700;margin:8px 0">TOP 5 전용 편집</div>
     <select class="field" id="editCat" aria-label="편집 카테고리"><option value="footwear"></option><option value="apparel"></option><option value="equipment"></option></select>
     <p style="font-size:13px;margin:10px 0">TOP 5와 송도 TOP 5는 각각 별도로 수정하고 이 패드에 저장됩니다.</p><div id="editRows"></div><section id="songdoScreenSettings" style="margin:16px 0;padding:14px;border:1px solid #777;border-radius:12px">
 <h3 style="margin:0 0 10px">화면 설정 · 이 패드에 저장</h3>
@@ -996,6 +1002,7 @@ function sportProd(sku,label,name,tag,href){
   return {sku,name:name||KO[sku]||sku,ko:name||KO[sku]||sku,tag:tag||label||'',price:g[0],originalPrice:g[1],sizes,nikeUrl:href||nike(sku),_img:RECO_EXTRA_IMGS[sku]||(sku==='HJ1102-001'?RECO_EXTRA_IMGS.RECO_MID:sku==='IM5546-800'?RECO_EXTRA_IMGS.RECO_PRO:'')};
 }
 const SPORTS=['running','football','tennis','basketball','training'];
+const SPORT_CUSTOM_IMAGES={};
 const SPORT_FINDER={
   running:{title:'종목별 신발 가이드',moods:[
     ['입문','FD2722-002','처음 러닝을 시작하거나 매일 편하게 신기 좋은 나이키 대표 만능 러닝화예요.'],
@@ -1022,6 +1029,9 @@ const SPORT_FINDER={
     ['복합 · HIIT','II7406-002','유연한 앞꿈치와 안정적인 뒤꿈치로 웨이트와 점프·버피 등 복합 인터벌(HIIT)에 딱 맞아요.','복합','프리 메트콘 7','https://www.nike.com/kr/t/나이키-프리-메트콘-7-여성-트레이닝화-cuZiVMfj/II7406-002'],
     ['러닝 · 짐 겸용','IV5066-001','트레드밀 러닝과 웨이트 머신 운동을 신발 한 켤레로 매끄럽게 오가는 멀티 짐 트레이닝화예요.','하이브리드','하이브리드 RN','https://www.nike.com/kr/t/나이키-하이브리드-rn-남성-트레이닝화-yH11ycXI/IV5066-001']]}
 };
+const SPORT_GUIDE_KEY='songdo_dsis_sport_guide_v1';
+const SPORT_GUIDE_DEFAULT=JSON.parse(JSON.stringify(SPORT_FINDER));
+try{const saved=JSON.parse(localStorage.getItem(SPORT_GUIDE_KEY)||'{}');for(const sport of SPORTS){if(Array.isArray(saved[sport]?.moods)&&saved[sport].moods.length===SPORT_FINDER[sport].moods.length){SPORT_FINDER[sport].moods=saved[sport].moods.map((row,i)=>Array.isArray(row)?row.slice(0,6):SPORT_GUIDE_DEFAULT[sport].moods[i]);}Object.assign(SPORT_CUSTOM_IMAGES,saved.images||{});}}catch(e){console.warn('Guide data load skipped',e)}
 let sportTab='running';
 const activeFinder=(c=cat,g=genderFilter)=>GENDER_FINDER[c]?.[g]||(c==='footwear'?SPORT_FINDER[sportTab]||SPORT_FINDER.running:FINDER[c]);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1105,7 +1115,8 @@ try{
 
 // Fixed TOP5 always comes from the published template; STAFF recommended remains local.
 
-const persist=()=>{try{localStorage.setItem(DATA_KEY,JSON.stringify(data));return true}catch{alert('저장 실패: 기기 저장공간을 확인하세요.');return false}};
+function persistGenderSafe(){if(typeof recommendedGender!=='undefined')persistGender()}
+const persist=()=>{persistGenderSafe();try{localStorage.setItem(DATA_KEY,JSON.stringify(data));return true}catch{alert('저장 실패: 기기 저장공간을 확인하세요.');return false}};
 
 let cat='footwear', idx=0, mood=0;
 let sz, szOf; // selected size label, and the product it was picked for
@@ -1113,7 +1124,30 @@ const SHELF={top5:'TOP 5',recommended:'송도 TOP 5'};
 const GENDERS=['all','men','women','kids'];
 let shelfMode='top5', genderFilter='all', varSku=null, big295Mode=false, sFilter='all';
 let BIGSIZE_CATALOG={items:[],stamp:'',count:0};
-const getShelfList=(c=cat,m=shelfMode)=>m==='recommended'?data.recommended[c]:data[c];
+const GENDER_EDIT_KEY='songdo_dsis_recommended_gender_v1';
+let recommendedGender={};try{recommendedGender=JSON.parse(localStorage.getItem(GENDER_EDIT_KEY)||'{}')||{}}catch{}
+const editGender=()=>document.getElementById('editGender')?.value||'all';
+const getShelfList=(c=cat,m=shelfMode,g='all')=>{
+ if(m!=='recommended')return data[c];
+ if(g==='all')return data.recommended[c];
+ const key=c+':'+g;
+ if(!Array.isArray(recommendedGender[key])){
+  const pool=g==='kids'?[...(KIDS_DATA[c]||[]),...data.recommended[c]]:g==='women'?[...(WOMEN_DATA[c]||[]),...data.recommended[c]]:[...data.recommended[c],...data[c]];
+  const unique=pool.filter((p,i,a)=>p?.sku&&a.findIndex(q=>q.sku===p.sku)===i);
+  const matched=unique.filter(p=>g==='kids'?(genderOf(p)==='kids'||(KIDS_DATA[c]||[]).some(k=>k.sku===p.sku)):g==='women'?(genderOf(p)==='women'||c==='equipment'&&genderOf(p)==='unisex'):(genderOf(p)==='men'||genderOf(p)==='unisex'));
+  // Male AP may have no explicit gender metadata. Keep the same editor and populate
+  // its initial list from the available AP products, without touching other lists.
+  const fallback=unique.filter(p=>!matched.some(q=>q.sku===p.sku));
+  recommendedGender[key]=clone([...matched,...fallback].slice(0,5));
+ }
+ if(key==='apparel:men'&&recommendedGender[key].length===0){
+  const fallback=[...data.recommended.apparel,...data.apparel].filter((p,i,a)=>p?.sku&&a.findIndex(q=>q.sku===p.sku)===i);
+  recommendedGender[key]=clone(fallback.slice(0,5));
+ }
+ return recommendedGender[key];
+};
+const persistGender=()=>{try{localStorage.setItem(GENDER_EDIT_KEY,JSON.stringify(recommendedGender))}catch{alert('성별 목록 저장 실패: 저장공간을 확인하세요.')}};
+
 const genderOf=p=>PROD_META[p.sku]?.g||'unisex';
 const bigSizesOf=p=>(p._big||((p.sizes||[]).filter(s=>s.avail&&parseInt(s.label,10)>=295).map(s=>s.label)));
 const bigItemToProd=b=>({
@@ -1136,6 +1170,7 @@ function visibleList(c=cat){
     return padTo5(hits,basePool);
   }
   if(genderFilter==='all')return padTo5(getShelfList(c),basePool);
+  if(shelfMode==='recommended'&&Array.isArray(recommendedGender[c+':'+genderFilter]))return recommendedGender[c+':'+genderFilter].slice(0,5);
   const seen=new Set();
   if(genderFilter==='kids'){
     const kidsPool=[...(KIDS_DATA[c]||[]),...basePool].filter(p=>!seen.has(p.sku)&&seen.add(p.sku));
@@ -1287,7 +1322,7 @@ function reco(){
   const p=sku&&(visibleList().find(x=>x.sku===sku)||data[cat][i]||known(cat,sku));
   const spItem=i<0&&sku&&SPORT_GTINS[sku]?sportProd(sku,label,name,tag,href):null;const rp=p||spItem||(sku&&RECO_PRICES[sku]);
   const badge=trTag(tag||p?.tag||label);
-  const imgSrc=(sku&&(IMGS[sku]||VAR_IMGS[sku]||RECO_EXTRA_IMGS[sku]))||(label==='중급'?RECO_EXTRA_IMGS.RECO_MID:label==='고수'?RECO_EXTRA_IMGS.RECO_PRO:'');
+  const imgSrc=(cat==='footwear'&&genderFilter==='all'&&SPORT_CUSTOM_IMAGES[sportTab+':'+mood])||(sku&&(IMGS[sku]||VAR_IMGS[sku]||RECO_EXTRA_IMGS[sku]))||(label==='중급'?RECO_EXTRA_IMGS.RECO_MID:label==='고수'?RECO_EXTRA_IMGS.RECO_PRO:'');
   const altTxt=esc(p?ko(p):(sku&&lang!=='ko'&&PROD_I18N[sku]?PROD_I18N[sku][LI[lang]]:(name||KO[sku]||'')));
   const thumb=imgSrc?`<span class="reco-thumb"><img src="${imgSrc}" alt="${altTxt}"></span>`:'';
   const skuLine=`${sku?`<span>${esc(sku)}</span>`:''}${badge?`<span class="tag">${esc(badge)}</span>`:''}`;
@@ -1473,7 +1508,7 @@ async function saveTabletPhoto(input){
  const file=input.files?.[0];if(!file)return;
  if(!(file.type.startsWith('image/')||/\.(avif|heic|heif|jpe?g|jfif|png|webp|gif|bmp|tiff?)$/i.test(file.name))){alert('갤러리의 이미지 파일을 선택하세요.');return;}
  if(file.size>20*1024*1024){alert('20MB 이하 사진을 선택하세요.');return;}
- const c=$('#editCat').value,i=Number(input.dataset.photo),p=getShelfList(c,$('#editShelf').value)[i];if(!p)return;
+ const c=$('#editCat').value,i=Number(input.dataset.photo),p=getShelfList(c,$('#editShelf').value,editGender())[i];if(!p)return;
  const previous=p.imageUrl;
  let objectUrl;
  try{
@@ -1497,10 +1532,11 @@ async function saveTabletPhoto(input){
 document.addEventListener('change',e=>{if(e.target.matches('#editRows input[data-photo]'))saveTabletPhoto(e.target);});
 function editor(){
   const c=$('#editCat').value;
+  $('#genderEditControl').style.display=$('#editShelf').value==='recommended'?'block':'none';
   [...$('#editCat').options].forEach(o=>o.text=o.value.toUpperCase()+' · '+($('#editShelf').value==='top5'?'TOP 5':'송도 TOP 5'));
   const f=(p,k,l,cls='',type='text')=>`<label class="${cls}">${l}<input class="field" type="${type}" data-f="${k}" value="${esc(p[k])}"${k==='barcode'?' placeholder="비우면 사이즈별 UPC"':''}></label>`;
   const tog=(p,i)=>`<div class="full"><p class="note" style="margin:0">사이즈를 탭하면 주문가능 / 품절이 바로 바뀝니다</p><div class="sizes tog" data-i="${i}" role="group" aria-label="주문 가능 사이즈">${sizesOf(p,c).map(s=>`<button data-tog="${esc(s.label)}" aria-pressed="${s.avail}">${esc(s.label)}</button>`).join('')}</div></div>`;
-  $('#editRows').innerHTML=getShelfList(c,$('#editShelf').value).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*,.avif,.heic,.heif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.tif,.tiff" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div><div class="full" style="margin:8px 0"><strong>사이즈별 UPC 관리</strong><div style="font-size:12px;opacity:.75">사이즈와 UPC를 입력하고 제품 저장을 누르세요.</div>${sizesOf(p,c).map((sz,j)=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input class="field" data-size-label="${j}" aria-label="사이즈" value="${esc(sz.label)}" style="width:30%;min-width:0"><input class="field" data-size-upc="${j}" aria-label="사이즈별 UPC" placeholder="UPC" value="${esc(sz.upc||'')}" style="width:70%;min-width:0"></label>`).join('')}<button type="button" class="pill" data-addsize="${i}">사이즈 추가</button></div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
+  $('#editRows').innerHTML=getShelfList(c,$('#editShelf').value,editGender()).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*,.avif,.heic,.heif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.tif,.tiff" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div><div class="full" style="margin:8px 0"><strong>사이즈별 UPC 관리</strong><div style="font-size:12px;opacity:.75">사이즈와 UPC를 입력하고 제품 저장을 누르세요.</div>${sizesOf(p,c).map((sz,j)=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input class="field" data-size-label="${j}" aria-label="사이즈" value="${esc(sz.label)}" style="width:30%;min-width:0"><input class="field" data-size-upc="${j}" aria-label="사이즈별 UPC" placeholder="UPC" value="${esc(sz.upc||'')}" style="width:70%;min-width:0"></label>`).join('')}<button type="button" class="pill" data-addsize="${i}">사이즈 추가</button></div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
 }
 
 /* attract screen: a modal dialog, so a refresh in progress waits for it like for any other sheet */
@@ -1578,13 +1614,13 @@ const ACT={
   },
   lang(){$('#langDlg').showModal()},
   search(){$('#sq').value='';sFilter='all';$$('#sfilters button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.sf==='all'));search();$('#searchDlg').showModal()},
-  staff(){renderCount();editor();press($('#idleSeg'),IDLE.indexOf(idle));$('#staff').showModal()},
+  staff(){renderCount();editor();press($('#idleSeg'),IDLE.indexOf(idle));$('#staff').showModal();const t=$('#staff [data-stab="s2"]');if(t)t.click()},
   scan:openBarcode,
   close(el){el.closest('dialog').close()},
   assist(){const c=count();c.a++;saveCount(c)},
   order(){const c=count();c.o++;c.a=Math.max(c.a,c.o);saveCount(c)},
   reset(){if(confirm('오늘 카운터를 초기화할까요?'))saveCount({d:today(),a:0,o:0})},
-  add(){const l=getShelfList($('#editCat').value,$('#editShelf').value);l.push({rank:String(l.length+1).padStart(2,'0'),name:'NEW ITEM',sku:'SKU-000',price:99000,badge:'NEW',edited:['sku']});persist();editor();render()},
+  add(){const l=getShelfList($('#editCat').value,$('#editShelf').value,editGender());l.push({rank:String(l.length+1).padStart(2,'0'),name:'NEW ITEM',sku:'SKU-000',price:99000,badge:'NEW',edited:['sku']});persist();editor();render()},
   restore(){if(!confirm('편집한 TOP 5와 송도 TOP 5을 모두 지우고 기본값으로 복원할까요?'))return;try{localStorage.removeItem(DATA_KEY)}catch{}{const fixed=Object.fromEntries(CATS.map(c=>[c,clone(data[c])]));data=shipped();CATS.forEach(c=>data[c]=fixed[c]);persist();editor();select(0)}}
 };
 document.addEventListener('click',e=>{
@@ -1597,7 +1633,7 @@ document.addEventListener('click',e=>{
   else if(d.sz){if(bcItem&&$('#bc').open){bcSz=d.sz;const S=sizesOf(bcItem);press($('#bcsizes'),S.findIndex(s=>s.label===bcSz));replay(t,'pop');drawCode();replay($('#bc'),'glint')}else{sz=d.sz;render();replay(t,'pop');if($('#bc').open){drawCode();replay($('#bc'),'glint')}}}
   else if(d.tog){
     // update this chip only: redrawing the editor would drop unsaved text
-    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value)[+t.parentNode.dataset.i];
+    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value,editGender())[+t.parentNode.dataset.i];
     p.sizes=sizesOf(p,c);
     const s=p.sizes.find(x=>x.label===d.tog);s.avail=!s.avail;t.setAttribute('aria-pressed',s.avail);
     p.stockUpdated=new Date().toLocaleString('sv').slice(0,16);p.stockBy='직원 확인';
@@ -1619,14 +1655,14 @@ document.addEventListener('click',e=>{
   else if(d.hit){const [c,i,m]=d.hit.split(':');select(+i,c,m);$('#searchDlg').close();openBarcode()}
   else if(d.stab){press(t.parentNode,[...t.parentNode.children].indexOf(t));['s1','s2','s3'].forEach(id=>$('#'+id).hidden=id!==d.stab)}
   else if(d.addsize!==undefined){
-    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value)[Number(d.addsize)];
+    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value,editGender())[Number(d.addsize)];
     if(!p)return;
     p.sizes=[...sizesOf(p,c),{label:'',upc:'',avail:true}];
     // New size is kept as a draft until the product Save button is clicked.
     editor();
   }
   else if(d.save){
-    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value)[+d.save],old=p.sku;
+    const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value,editGender())[+d.save],old=p.sku;
     t.closest('.edit').querySelectorAll('input[data-f]').forEach(n=>{
       const k=n.dataset.f,v=k==='price'?Math.max(0,+n.value||0):n.value.trim();
       if(v!==(p[k]??''))p.edited=[...new Set([...p.edited||[],k])];
@@ -1649,7 +1685,7 @@ document.addEventListener('click',e=>{
     if(persist()){render();alert('저장되었습니다!')}
   }
   else if(d.del){
-    const l=getShelfList($('#editCat').value,$('#editShelf').value);
+    const l=getShelfList($('#editCat').value,$('#editShelf').value,editGender());
     if(l.length<2)return alert('카테고리에는 상품이 1개 이상 필요합니다.');
     if(!confirm(`'${l[+d.del].name}' 상품을 삭제할까요?`))return;
     l.splice(+d.del,1);persist();editor();select(idx<getShelfList().length?idx:0);
@@ -1657,11 +1693,12 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS Safari applies :active only when a touch listener exists
 $('#editCat').addEventListener('change',editor);
+$('#editGender').addEventListener('change',editor);
 document.querySelectorAll('[data-edit-shelf]').forEach(btn=>btn.addEventListener('click',()=>{
  const mode=btn.dataset.editShelf;
  $('#editShelf').value=mode;
  document.querySelectorAll('[data-edit-shelf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.editShelf===mode)));
- $('#editShelfHeading').textContent=mode==='top5'?'TOP 5 전용 편집':'송도 TOP 5 전용 편집';
+ $('#editShelfHeading').textContent=mode==='top5'?'TOP 5 전용 편집':'송도 TOP 5 · FW/AP/EQ · 성별 편집';
  editor();
 }));
 $('#sq').addEventListener('input',search);
@@ -1735,6 +1772,72 @@ byId('screenSave').addEventListener('click',()=>{
  const ok=persist();render();
  byId('screenSaveStatus').textContent=ok===false?'저장 실패: 브라우저 저장 공간을 확인하세요.':'저장 완료 · 이 패드에 적용되었습니다.';
 });
+})();
+</script>
+<script>
+/* Dedicated sports guide editor: separate from the two TOP 5 shelves. */
+(function(){
+const root=document.getElementById('sportGuideEditor'),sportSelect=document.getElementById('guideEditSport'),rows=document.getElementById('guideEditRows'),status=document.getElementById('guideEditStatus');
+const fields=[['label','단계 / 유형'],['sku','품번 (SKU)'],['copy','추천 설명'],['tag','태그'],['name','제품명'],['href','나이키 제품 URL']];
+function draw(){const sport=sportSelect.value;rows.innerHTML=SPORT_FINDER[sport].moods.map((row,i)=>{
+ const inputs=fields.map(([key,title],j)=>`<label style="display:block;margin:7px 0;font-size:12px">${title}${j===2?`<textarea class="field" data-gfield="${j}" rows="2" style="display:block;width:100%;box-sizing:border-box">${esc(row[j]||'')}</textarea>`:`<input class="field" data-gfield="${j}" value="${esc(row[j]||'')}" style="display:block;width:100%;box-sizing:border-box">`}</label>`).join('');
+ return `<div class="edit" data-grow="${i}" style="display:block;margin:10px 0;padding:12px;border:1px solid #ddd;border-radius:10px"><strong>${i+1}. ${esc(row[0])}</strong>${inputs}<label style="display:block;margin:7px 0;font-size:12px">이미지 URL 또는 경로<input class="field" data-gimage value="${esc(SPORT_CUSTOM_IMAGES[sport+':'+i]||'')}" placeholder="https://... 또는 images/파일명.png" style="display:block;width:100%;box-sizing:border-box"></label><button type="button" class="btn w" data-gsave="${i}">이 제품 저장</button> <button type="button" class="pill" data-greset="${i}">기본값 복원</button></div>`;
+}).join('');}
+function save(){const payload={images:SPORT_CUSTOM_IMAGES};for(const sport of SPORTS)payload[sport]={moods:SPORT_FINDER[sport].moods};try{localStorage.setItem(SPORT_GUIDE_KEY,JSON.stringify(payload));status.textContent='저장 완료 · 이 패드에 적용되었습니다.';render();return true}catch(e){status.textContent='저장 실패: 기기 저장공간을 확인하세요.';return false}}
+sportSelect.addEventListener('change',()=>{status.textContent='';draw()});
+root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const sport=sportSelect.value;
+if(b.dataset.gsave!==undefined){const i=Number(b.dataset.gsave),box=b.closest('[data-grow]');const values=[...box.querySelectorAll('[data-gfield]')].map(x=>x.value.trim());if(!values[0]||!values[1]){status.textContent='단계/유형과 품번을 입력하세요.';return}if(values[5]&&!/^https:\/\//.test(values[5])){status.textContent='나이키 제품 URL은 https:// 로 시작해야 합니다.';return}SPORT_FINDER[sport].moods[i]=values;const img=box.querySelector('[data-gimage]').value.trim();if(img)SPORT_CUSTOM_IMAGES[sport+':'+i]=img;else delete SPORT_CUSTOM_IMAGES[sport+':'+i];if(save())draw();}
+if(b.dataset.greset!==undefined){const i=Number(b.dataset.greset);if(!confirm('이 추천 제품을 기본값으로 복원할까요?'))return;SPORT_FINDER[sport].moods[i]=[...SPORT_GUIDE_DEFAULT[sport].moods[i]];delete SPORT_CUSTOM_IMAGES[sport+':'+i];if(save())draw();}
+});draw();
+})();
+</script>
+<style>
+#productEditPage{display:none;min-height:100vh;background:#f6f7f9;color:#161616;padding:18px;box-sizing:border-box;position:relative;z-index:1000}
+body.product-edit-open #productEditPage{display:block}
+body.product-edit-open> :not(#productEditPage):not(script):not(style){display:none!important}
+#productEditPage .page-inner{max-width:1050px;margin:auto}
+#productEditPage .page-header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:#f6f7f9;padding:10px 0;z-index:2}
+#productEditPage .choice-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+#productEditPage .choice-boxes button{border:2px solid #ddd;background:white;color:#111;border-radius:12px;min-height:56px;padding:10px 5px;font-weight:750;cursor:pointer}
+#productEditPage .choice-boxes button[aria-pressed=true]{border-color:#111;background:#161616;color:white}
+#productEditPage #editCat,#productEditPage #editGender,#productEditPage #guideEditSport{display:none}
+#productEditPage .edit{background:white}
+@media(max-width:550px){#productEditPage{padding:10px}#productEditPage .choice-boxes{gap:5px}#productEditPage .choice-boxes button{font-size:12px;padding:8px 2px}}
+</style>
+<section id="productEditPage" aria-label="상품 편집 페이지"><div class="page-inner"><header class="page-header"><h2 style="margin:0">상품 편집 · NIKE SONGDO</h2><button type="button" class="pill" id="productEditBack">← 매장 화면</button></header><div id="productEditMount"></div></div></section>
+<script>
+(function(){
+const page=document.getElementById('productEditPage'),mount=document.getElementById('productEditMount'),staff=document.getElementById('staff'),s1=document.getElementById('s1');
+const originalParent=s1.parentNode,originalNext=s1.nextSibling;
+const openBtn=document.createElement('button');openBtn.type='button';openBtn.className='btn w';openBtn.textContent='상품 편집 페이지로 이동';openBtn.style.margin='12px 0';originalParent.insertBefore(openBtn,s1);
+// STAFF popup: no inline editor, only informational tabs and a bottom navigation button.
+staff.appendChild(openBtn);
+const editTab=staff.querySelector('[data-stab="s1"]');if(editTab)editTab.remove();
+const staffTabs=staff.querySelector('.stabs');staffTabs.style.setProperty('--n','2');
+function selectStaffTab(id){
+ const tabs=[...staffTabs.querySelectorAll('[data-stab]')];
+ tabs.forEach((b,i)=>{const selected=b.dataset.stab===id;b.setAttribute('aria-pressed',String(selected));b.style.background=selected?'#161616':'transparent';b.style.color=selected?'#fff':'#161616';b.style.fontWeight=selected?'800':'600';});
+ staffTabs.style.setProperty('--i',String(Math.max(0,tabs.findIndex(b=>b.dataset.stab===id))));
+ for(const key of ['s2','s3'])document.getElementById(key).hidden=key!==id;
+}
+staffTabs.addEventListener('click',e=>{const b=e.target.closest('[data-stab]');if(b)selectStaffTab(b.dataset.stab)});
+selectStaffTab('s2');
+
+const modeNav=document.createElement('nav');modeNav.id='productModeNav';modeNav.setAttribute('aria-label','편집 종류 선택');modeNav.innerHTML='<button type="button" data-mode="top5" aria-pressed="true">TOP 5 편집</button><button type="button" data-mode="recommended" aria-pressed="false">송도 TOP 5 편집</button><button type="button" data-mode="guide" aria-pressed="false">종목별 신발 가이드 편집</button>';
+mount.appendChild(modeNav);
+const style=document.createElement('style');style.textContent=`#staff .stabs::before{display:none!important}#staff .stabs button{transition:background .15s,color .15s}#productModeNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}#productModeNav button{border:2px solid #ddd;border-radius:14px;padding:18px 8px;background:white;color:#111;font-weight:800;cursor:pointer}#productModeNav button[aria-pressed=true]{background:#111;color:white;border-color:#111}#productEditPage[data-mode=guide] #editShelfTabs,#productEditPage[data-mode=guide] #editShelfHeading,#productEditPage[data-mode=guide] #genderEditControl,#productEditPage[data-mode=guide] #editCat,#productEditPage[data-mode=guide] #editRows,#productEditPage[data-mode=guide] #songdoScreenSettings{display:none!important}#productEditPage[data-mode=guide] #sportGuideEditor{display:block!important}#productEditPage:not([data-mode=guide]) #sportGuideEditor{display:none!important}#productEditPage #editShelfTabs{display:none!important}#productEditPage .idle{display:none!important}@media(max-width:480px){#productModeNav{gap:5px}#productModeNav button{font-size:12px;padding:12px 4px}}`;
+document.head.appendChild(style);
+function setMode(mode){page.dataset.mode=mode;modeNav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));if(mode!=='guide'){const shelf=document.querySelector('[data-edit-shelf="'+mode+'"]');if(shelf)shelf.click();}window.scrollTo(0,0)}
+modeNav.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
+
+function boxes(select,labels,cols){const wrap=document.createElement('div');wrap.className='choice-boxes';wrap.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;select.parentNode.insertBefore(wrap,select.nextSibling);function update(){wrap.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)))}for(const [value,label] of labels){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.value=value;b.addEventListener('click',()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));update()});wrap.appendChild(b)}select.addEventListener('change',update);update();}
+boxes(document.getElementById('editCat'),[['footwear','FW · 신발'],['apparel','AP · 의류'],['equipment','EQ · 용품']],3);
+boxes(document.getElementById('editGender'),[['all','전체'],['men','남성'],['women','여성'],['kids','키즈']],4);
+boxes(document.getElementById('guideEditSport'),[['running','러닝'],['football','축구'],['tennis','테니스'],['basketball','농구'],['training','트레이닝']],5);
+function open(){mount.appendChild(s1);s1.hidden=false;setMode('top5');document.body.classList.add('product-edit-open');if(staff.open)staff.close();window.scrollTo(0,0);}
+function close(){document.body.classList.remove('product-edit-open');originalParent.insertBefore(s1,originalNext);s1.hidden=true;window.scrollTo(0,0)}
+openBtn.addEventListener('click',open);document.getElementById('productEditBack').addEventListener('click',close);
+// Existing STAFF entry remains for the cheat sheet and counter; product editing uses a dedicated full page.
 })();
 </script>
 </body>
