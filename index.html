@@ -492,6 +492,19 @@ dialog{scrollbar-width:none}
 #spotImg .ground,#spotImg .aura{display:none!important}
 @media(max-width:640px){.embedded-preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.embedded-preview-grid img{height:90px}}
 </style>
+<style>
+#sportGuideEditor .guide-ai-upload{margin:12px 0 14px;display:block}
+#sportGuideEditor .guide-ai-pill{appearance:none;background:#fff;color:#171717;border:1px solid #e2e2e2;border-radius:999px;padding:13px 21px;font-size:13px;font-weight:750;line-height:1.4;cursor:pointer;width:auto;max-width:100%;box-shadow:none;min-height:46px}
+#sportGuideEditor .guide-ai-pill:active{background:#f4f4f4}
+#sportGuideEditor .guide-ai-hint{font-size:11px;color:#333;margin-top:6px;line-height:1.5}
+</style>
+<style>[data-edit-shelf="top5"],#editShelfTab [data-edit-shelf="top5"]{display:none!important}#shelf [data-shelf="top5"]{display:none!important}</style><style>
+/* Single Songdo shelf: remove the old black segmented-selection pill. */
+#shelf{width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none!important}
+#shelf::before,#shelf::after{display:none!important;content:none!important}
+#shelf button,#shelf button[aria-pressed=true]{background:transparent!important;color:var(--t2)!important;border:0!important;box-shadow:none!important;padding:0!important;font-size:12px!important;font-weight:800!important;cursor:default!important}
+#shelf button::after{display:none!important}
+</style><style id="dsis-reco-layout-fix">#reco .reco-body{min-width:0;overflow-wrap:anywhere}#reco .reco-body b{white-space:normal;overflow:visible;text-overflow:clip;display:block}#reco .reco-thumb{flex:0 0 115px;min-width:90px}#reco .reco-thumb img{width:100%;height:100%;object-fit:contain}#reco .reco-pr{min-width:100px}@media(max-width:600px){#reco .reco-thumb{flex-basis:85px}#reco .reco-pr{min-width:85px}}</style>
 </head>
 <body>
 <main class="app" id="app">
@@ -517,7 +530,7 @@ dialog{scrollbar-width:none}
         </div>
       </div>
       <div class="seg tabs" id="tabs" role="group" aria-label="카테고리"></div>
-      <div class="shelf-sec"><h2 id="catTitle"><span id="catName"></span><span class="seg" id="shelf" role="group" aria-label="추천 목록"><button data-shelf="top5">TOP 5</button><button data-shelf="recommended">송도 TOP 5</button></span><span class="seg" id="gender" role="group" aria-label="성별 필터"><button data-gender="all">전체</button><button data-gender="men">남성</button><button data-gender="women">여성</button><button data-gender="kids">키즈</button></span><button type="button" id="big295Btn" data-big295="1" aria-pressed="false" aria-label="295mm 이상 빅사이즈 필터">295+</button><button id="refreshBtn" data-act="refresh"><i aria-hidden="true">↻</i>새로고침</button></h2><div class="cards" id="cards"></div><div class="rail" id="rail" role="group" aria-label="상품 순번"></div><div id="embeddedPreviewGrid" class="embedded-preview-grid" aria-label="TOP 5 제품 이미지 미리보기"></div></div>
+      <div class="shelf-sec"><h2 id="catTitle"><span id="catName"></span><span class="seg" id="shelf" role="group" aria-label="추천 목록"><button data-shelf="recommended">송도 TOP 5</button></span><span class="seg" id="gender" role="group" aria-label="성별 필터"><button data-gender="all">전체</button><button data-gender="men">남성</button><button data-gender="women">여성</button><button data-gender="kids">키즈</button></span><button type="button" id="big295Btn" data-big295="1" aria-pressed="false" aria-label="295mm 이상 빅사이즈 필터">295+</button><button id="refreshBtn" data-act="refresh"><i aria-hidden="true">↻</i>새로고침</button></h2><div class="cards" id="cards"></div><div class="rail" id="rail" role="group" aria-label="상품 순번"></div><div id="embeddedPreviewGrid" class="embedded-preview-grid" aria-label="TOP 5 제품 이미지 미리보기"></div></div>
       <div class="spot">
         <span class="box" id="spotImg"></span>
         <div id="spotTxt" aria-live="polite"></div>
@@ -726,7 +739,7 @@ function applyLang(){
   $$('#sport button').forEach(b=>{if(t.sport[b.dataset.sport])b.textContent=t.sport[b.dataset.sport]});
   render();
 }
-const ko=p=>lang==='ko'?(KO[p.sku]||!p.edited?.includes('name')&&p.ko||p.name):trName(p,lang);
+const ko=p=>lang==='ko'?(p.edited?.includes('name')?p.name:(p.ko||KO[p.sku]||p.name)):trName(p,lang);
 const LI={en:0,zh:1,ja:2,ru:3};
 const PROD_I18N={
   'DR8882-100':['Burrow SE (Women)','Burrow SE 保暖拖鞋 (女)','バロウ SE (ウィメンズ)','Burrow SE (Женские)'],
@@ -1030,10 +1043,19 @@ const SPORT_FINDER={
     ['러닝 · 짐 겸용','IV5066-001','트레드밀 러닝과 웨이트 머신 운동을 신발 한 켤레로 매끄럽게 오가는 멀티 짐 트레이닝화예요.','하이브리드','하이브리드 RN','https://www.nike.com/kr/t/나이키-하이브리드-rn-남성-트레이닝화-yH11ycXI/IV5066-001']]}
 };
 const SPORT_GUIDE_KEY='songdo_dsis_sport_guide_v1';
+// Large guide PNGs belong in IndexedDB, not the limited localStorage quota.
+const GUIDE_IMAGE_DB='songdo_dsis_guide_images_v2';
+function guideImageDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(GUIDE_IMAGE_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function guideImagePut(key,value){const db=await guideImageDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(value,key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+async function guideImageDelete(key){const db=await guideImageDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').delete(key);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+async function guideImagesLoad(){try{const db=await guideImageDB();const items=await new Promise((resolve,reject)=>{const tx=db.transaction('images','readonly');const st=tx.objectStore('images');const keys=st.getAllKeys(),vals=st.getAll();tx.oncomplete=()=>resolve([keys.result,vals.result]);tx.onerror=()=>reject(tx.error);});db.close();items[0].forEach((k,i)=>SPORT_CUSTOM_IMAGES[k]=items[1][i]);if(typeof render==='function')render();document.getElementById('guideEditSport')?.dispatchEvent(new Event('change'));}catch(e){console.warn('Guide image loading:',e);}}
+window.addEventListener('load',guideImagesLoad);
+
 const SPORT_GUIDE_DEFAULT=JSON.parse(JSON.stringify(SPORT_FINDER));
 try{const saved=JSON.parse(localStorage.getItem(SPORT_GUIDE_KEY)||'{}');for(const sport of SPORTS){if(Array.isArray(saved[sport]?.moods)&&saved[sport].moods.length===SPORT_FINDER[sport].moods.length){SPORT_FINDER[sport].moods=saved[sport].moods.map((row,i)=>Array.isArray(row)?row.slice(0,6):SPORT_GUIDE_DEFAULT[sport].moods[i]);}Object.assign(SPORT_CUSTOM_IMAGES,saved.images||{});}}catch(e){console.warn('Guide data load skipped',e)}
+const SPORT_GENDER_FINDER={all:{},men:{},women:{}};
 let sportTab='running';
-const activeFinder=(c=cat,g=genderFilter)=>GENDER_FINDER[c]?.[g]||(c==='footwear'?SPORT_FINDER[sportTab]||SPORT_FINDER.running:FINDER[c]);
+const activeFinder=(c=cat,g=genderFilter)=>(c==='footwear'&&g!=='kids'?(SPORT_GENDER_FINDER.all[sportTab]||SPORT_FINDER[sportTab]||SPORT_FINDER.running):GENDER_FINDER[c]?.[g]||FINDER[c]);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 const won=n=>'₩'+Number(n||0).toLocaleString('ko-KR');
@@ -1115,21 +1137,60 @@ try{
 
 // Fixed TOP5 always comes from the published template; STAFF recommended remains local.
 
+// Product images: keep binary-heavy data URLs in IndexedDB, not localStorage.
+const PRODUCT_IMAGE_DB='songdo_dsis_product_images_v1';
+function productImageDB(){return new Promise((ok,no)=>{const r=indexedDB.open(PRODUCT_IMAGE_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('images');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}
+async function productImagePut(key,value){const db=await productImageDB();try{await new Promise((ok,no)=>{const tx=db.transaction('images','readwrite');tx.objectStore('images').put(value,key);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);});}finally{db.close();}}
+async function productImageGet(key){const db=await productImageDB();try{return await new Promise((ok,no)=>{const tx=db.transaction('images','readonly');const r=tx.objectStore('images').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});}finally{db.close();}}
+const imageMarker='dsis-idb:';
+function imageKey(p){return 'product:'+String(p.sku||'unknown');}
+function compactImages(obj){return JSON.stringify(obj,function(k,v){return k==='imageUrl'&&typeof v==='string'&&v.startsWith('data:image/')?imageMarker+imageKey(this):v;});}
+// Use an arrow-free traversal so image keys are derived from the actual product, not JSON replacer context.
+function compactProductTree(tree){return JSON.stringify(tree,function(k,v){return k==='imageUrl'&&typeof v==='string'&&v.startsWith('data:image/')?imageMarker+imageKey(this):v;});}
+async function hydrateProductImages(){
+ const all=[];const walk=(x)=>{if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(walk);return;}if(typeof x.imageUrl==='string')all.push(x);for(const [k,v] of Object.entries(x))if(k!=='imageUrl'&&typeof v==='object')walk(v);};
+ walk(data);walk(recommendedGender);
+ let migrationOK=true;
+ for(const p of all){try{if(p.imageUrl.startsWith('data:image/')){await productImagePut(imageKey(p),p.imageUrl);}else if(p.imageUrl.startsWith(imageMarker)){const v=await productImageGet(p.imageUrl.slice(imageMarker.length));if(v)p.imageUrl=v;}}catch(e){migrationOK=false;console.warn('Image migration failed',e);}}
+ // Compact old localStorage payloads after successful migration, without deleting records.
+ if(migrationOK)try{localStorage.setItem(DATA_KEY,compactProductTree(data));localStorage.setItem(GENDER_EDIT_KEY,compactProductTree(recommendedGender));}catch(e){console.warn('Storage compaction incomplete',e);}
+ if(typeof render==='function')render();
+}
+window.addEventListener('load',hydrateProductImages);
+// Restore images from browser storage when product list is rerendered or JSON imported.
+async function dsisRepairProductImages(){
+ const targets=[];const walk=x=>{if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(walk);return;}if(typeof x.imageUrl==='string'&&x.imageUrl.startsWith(imageMarker))targets.push(x);for(const [k,v] of Object.entries(x))if(k!=='imageUrl'&&typeof v==='object')walk(v);};
+ walk(data);walk(recommendedGender);let repaired=0,missing=[];
+ for(const p of targets){try{const val=await productImageGet(p.imageUrl.slice(imageMarker.length));if(val&&val.startsWith('data:image/')){p.imageUrl=val;repaired++;}else missing.push(p.sku||'unknown');}catch(e){missing.push(p.sku||'unknown');}}
+ if(repaired)render();return {repaired,missing:[...new Set(missing)]};
+}
+
 function persistGenderSafe(){if(typeof recommendedGender!=='undefined')persistGender()}
-const persist=()=>{persistGenderSafe();try{localStorage.setItem(DATA_KEY,JSON.stringify(data));return true}catch{alert('저장 실패: 기기 저장공간을 확인하세요.');return false}};
+const persist=()=>{persistGenderSafe();try{localStorage.setItem(DATA_KEY,compactProductTree(data));return true}catch{alert('저장 실패: 기기 저장공간을 확인하세요.');return false}};
 
 let cat='footwear', idx=0, mood=0;
 let sz, szOf; // selected size label, and the product it was picked for
 const SHELF={top5:'TOP 5',recommended:'송도 TOP 5'};
 const GENDERS=['all','men','women','kids'];
-let shelfMode='top5', genderFilter='all', varSku=null, big295Mode=false, sFilter='all';
+let shelfMode='recommended', genderFilter='all', varSku=null, big295Mode=false, sFilter='all';
 let BIGSIZE_CATALOG={items:[],stamp:'',count:0};
 const GENDER_EDIT_KEY='songdo_dsis_recommended_gender_v1';
 let recommendedGender={};try{recommendedGender=JSON.parse(localStorage.getItem(GENDER_EDIT_KEY)||'{}')||{}}catch{}
 const editGender=()=>document.getElementById('editGender')?.value||'all';
+// 송도 TOP 5 전체: 남성 2, 여성 2, 키즈 1, 품번 중복 제거.
+function songdoAutoAll(c){
+ const groups=['men','women','kids'];const limits={men:2,women:2,kids:1};
+ const lists=Object.fromEntries(groups.map(g=>[g,getShelfList(c,'recommended',g)]));
+ const result=[],seen=new Set();
+ const add=p=>{if(p?.sku&&!seen.has(p.sku)&&result.length<5){seen.add(p.sku);result.push(p)}};
+ for(const g of groups){let count=0;for(const p of lists[g]){if(count>=limits[g])break;const before=result.length;add(p);if(result.length>before)count++}}
+ // 부족한 칸은 성별 목록의 나머지 상품으로 채움.
+ for(const g of groups)for(const p of lists[g])add(p);
+ return result;
+}
 const getShelfList=(c=cat,m=shelfMode,g='all')=>{
  if(m!=='recommended')return data[c];
- if(g==='all')return data.recommended[c];
+ if(g==='all')return songdoAutoAll(c);
  const key=c+':'+g;
  if(!Array.isArray(recommendedGender[key])){
   const pool=g==='kids'?[...(KIDS_DATA[c]||[]),...data.recommended[c]]:g==='women'?[...(WOMEN_DATA[c]||[]),...data.recommended[c]]:[...data.recommended[c],...data[c]];
@@ -1137,16 +1198,16 @@ const getShelfList=(c=cat,m=shelfMode,g='all')=>{
   const matched=unique.filter(p=>g==='kids'?(genderOf(p)==='kids'||(KIDS_DATA[c]||[]).some(k=>k.sku===p.sku)):g==='women'?(genderOf(p)==='women'||c==='equipment'&&genderOf(p)==='unisex'):(genderOf(p)==='men'||genderOf(p)==='unisex'));
   // Male AP may have no explicit gender metadata. Keep the same editor and populate
   // its initial list from the available AP products, without touching other lists.
-  const fallback=unique.filter(p=>!matched.some(q=>q.sku===p.sku));
+  const fallback=unique.filter(p=>genderOf(p)==='unisex'&&!matched.some(q=>q.sku===p.sku));
   recommendedGender[key]=clone([...matched,...fallback].slice(0,5));
  }
  if(key==='apparel:men'&&recommendedGender[key].length===0){
-  const fallback=[...data.recommended.apparel,...data.apparel].filter((p,i,a)=>p?.sku&&a.findIndex(q=>q.sku===p.sku)===i);
+  const fallback=[...data.recommended.apparel,...data.apparel].filter((p,i,a)=>p?.sku&&(genderOf(p)==='men'||genderOf(p)==='unisex')&&a.findIndex(q=>q.sku===p.sku)===i);
   recommendedGender[key]=clone(fallback.slice(0,5));
  }
  return recommendedGender[key];
 };
-const persistGender=()=>{try{localStorage.setItem(GENDER_EDIT_KEY,JSON.stringify(recommendedGender))}catch{alert('성별 목록 저장 실패: 저장공간을 확인하세요.')}};
+const persistGender=()=>{try{localStorage.setItem(GENDER_EDIT_KEY,compactProductTree(recommendedGender))}catch{alert('성별 목록 저장 실패: 저장공간을 확인하세요.')}};
 
 const genderOf=p=>PROD_META[p.sku]?.g||'unisex';
 const bigSizesOf=p=>(p._big||((p.sizes||[]).filter(s=>s.avail&&parseInt(s.label,10)>=295).map(s=>s.label)));
@@ -1163,13 +1224,20 @@ function padTo5(list,fallback){
 function visibleList(c=cat){
   const basePool=[...data[c],...data.recommended[c]];
   if(c==='footwear'&&big295Mode){
+    // Only products explicitly edited in Songdo TOP 5 with a 295mm+ UPC.
     const seen=new Set(),hits=[];
-    const push=p=>{if(p&&!seen.has(p.sku)&&bigSizesOf(p).length){seen.add(p.sku);hits.push(p)}};
-    basePool.forEach(push);
-    BIGSIZE_CATALOG.items.forEach(b=>push(bigItemToProd(b)));
-    return padTo5(hits,basePool);
+    for(const gender of ['men','women','kids']){
+      const group=recommendedGender[c+':'+gender]||[];
+      for(const p of group){
+        if(!p||seen.has(p.sku))continue;
+        if((p.sizes||[]).some(sz=>sz.avail!==false&&Number.parseInt(String(sz.label).trim(),10)>=295&&String(sz.upc||'').trim())){
+          seen.add(p.sku);hits.push(p);
+        }
+      }
+    }
+    return hits.length?hits:[{sku:'',name:'295mm 이상 UPC가 등록된 상품이 없습니다',price:0,sizes:[],imageUrl:NOIMG}];
   }
-  if(genderFilter==='all')return padTo5(getShelfList(c),basePool);
+  if(genderFilter==='all')return shelfMode==='recommended'?songdoAutoAll(c):padTo5(getShelfList(c),basePool);
   if(shelfMode==='recommended'&&Array.isArray(recommendedGender[c+':'+genderFilter]))return recommendedGender[c+':'+genderFilter].slice(0,5);
   const seen=new Set();
   if(genderFilter==='kids'){
@@ -1224,7 +1292,7 @@ function fixedPhoto(sku){
   return TOP5_OBJECT_URLS[sku];
  }catch(e){console.warn('Embedded PNG fallback',sku,e);return EMBEDDED_TOP5[sku];}
 }
-const img=p=>fixedPhoto(p.sku)||(p.imageUrl&&p.imageUrl.startsWith('data:')?p.imageUrl:(p.imageUrl||IMGS[p.sku]||VAR_IMGS[p.sku]||NOIMG));
+const img=p=>(p.imageUrl&&p.imageUrl.startsWith('data:image/')?p.imageUrl:(p.imageUrl&&!p.imageUrl.startsWith('dsis-idb:')?p.imageUrl:NOIMG));
 // price parts shared by cards, spotlight, guide and barcode sheet; <strong>, because #reco b is the product name
 const off=p=>p.originalPrice>p.price?Math.round((1-p.price/p.originalPrice)*100):0;
 const pct=(p,cls='')=>off(p)?`<em class="off ${cls}">-${off(p)}%</em>`:'';
@@ -1268,14 +1336,14 @@ function render(){
   if(mood>=F.moods.length)mood=0;
   if(szOf!==p.sku||!S.some(s=>s.avail&&s.label===sz)){
     szOf=p.sku;
-    const prefBig=cat==='footwear'&&big295Mode&&S.find(s=>s.avail&&parseInt(s.label,10)>=295);
+    const prefBig=cat==='footwear'&&big295Mode&&S.find(s=>s.avail&&parseInt(s.label,10)>=295&&String(s.upc||'').trim());
     sz=(prefBig||S.find(s=>s.avail)||S[0]||{label:''}).label;
   }
   const oldPic=$('#spotImg img');
   const picSrc=img(p)||img(b);
-  const picSku=(EMBEDDED_TOP5[p.sku]||p.imageUrl)?null:((IMGS[p.sku]||VAR_IMGS[p.sku])?p.sku:b.sku);
+  const picSku=null;
   fill($('#spotImg'),`<i class="ground"></i><i class="aura"></i><img src="${esc(picSrc)}" alt="">`);
-  if($('#spotImg img')!==oldPic&&!EMBEDDED_TOP5[p.sku]&&!b.imageUrl)setHiResImg($('#spotImg img'),picSku);
+  // Only the selected product's saved image is shown; no SKU fallback.
   $('#spotImg').classList.toggle('shoe',cat==='footwear');ground($('#spotImg img'));
   const sws=(PROD_META[b.sku]?.c||[]).filter(([s])=>{if(s===b.sku)return true;const l=LIVE_EXTRA[s];return !l||(l.active!==false&&l.sizes?.some(x=>x.avail))});
   const swHtml=sws.length>1?`<span class="swatches" role="group" aria-label="구매 가능 색상">${sws.map(([s,hex,lbl])=>`<button type="button" class="sw" data-sw="${esc(s)}" aria-pressed="${s===p.sku}" aria-label="${esc(lbl)}" title="${esc(lbl)}" style="background:${hex}"></button>`).join('')}</span>`:'';
@@ -1319,15 +1387,20 @@ const at=sku=>{if(!sku)return -1;const vi=visibleList().findIndex(p=>p.sku===sku
 function reco(){
   const F=activeFinder();
   const [label,sku,copy,tag,name,href]=F.moods[mood]||F.moods[0],i=at(sku);
-  const p=sku&&(visibleList().find(x=>x.sku===sku)||data[cat][i]||known(cat,sku));
-  const spItem=i<0&&sku&&SPORT_GTINS[sku]?sportProd(sku,label,name,tag,href):null;const rp=p||spItem||(sku&&RECO_PRICES[sku]);
+  const p=sku&&(visibleList().find(x=>x.sku===sku)||data[cat][i]||known(cat,sku)||(typeof lowerFindProduct==='function'?lowerFindProduct(sku):null));
+  const spItem=i<0&&sku&&SPORT_GTINS[sku]?sportProd(sku,label,name,tag,href):null;
+  const override=sku&&window.DSIS_RECO_PRODUCTS?.[String(sku).trim().toUpperCase()];
+  const edited=override||(sku&&typeof lowerFindProduct==='function'?lowerFindProduct(sku):null);
+  const rp=edited&&Number(edited.price)>0?edited:(p||spItem||(sku&&RECO_PRICES[sku]));
   const badge=trTag(tag||p?.tag||label);
-  const imgSrc=(cat==='footwear'&&genderFilter==='all'&&SPORT_CUSTOM_IMAGES[sportTab+':'+mood])||(sku&&(IMGS[sku]||VAR_IMGS[sku]||RECO_EXTRA_IMGS[sku]))||(label==='중급'?RECO_EXTRA_IMGS.RECO_MID:label==='고수'?RECO_EXTRA_IMGS.RECO_PRO:'');
-  const altTxt=esc(p?ko(p):(sku&&lang!=='ko'&&PROD_I18N[sku]?PROD_I18N[sku][LI[lang]]:(name||KO[sku]||'')));
-  const thumb=imgSrc?`<span class="reco-thumb"><img src="${imgSrc}" alt="${altTxt}"></span>`:'';
+  const imgSrc=(edited?.imageUrl)||(cat==='footwear'&&genderFilter==='all'&&SPORT_CUSTOM_IMAGES[sportTab+':'+mood])||(p?.imageUrl)||(sku&&null)||(label==='중급'?RECO_EXTRA_IMGS.RECO_MID:label==='고수'?RECO_EXTRA_IMGS.RECO_PRO:'');
+  const altTxt=esc(edited?.nameKo||edited?.name||(p?ko(p):(sku&&lang!=='ko'&&PROD_I18N[sku]?PROD_I18N[sku][LI[lang]]:(name||KO[sku]||''))));
+  const thumb=imgSrc?`<span class="reco-thumb"><img ${String(imgSrc).startsWith('dsis-idb:')?'data-reco-idb="'+esc(String(imgSrc).slice(9))+'"':'src="'+esc(imgSrc)+'"'} alt="${altTxt}"></span>`:'';
+  if(String(imgSrc).startsWith('dsis-idb:'))setTimeout(()=>{const im=[...document.querySelectorAll('#reco img[data-reco-idb]')].find(x=>x.dataset.recoIdb===String(imgSrc).slice(9));if(im&&im.dataset.recoIdb===String(imgSrc).slice(9))productImageGet(im.dataset.recoIdb).then(src=>{if(src)im.src=src}).catch(()=>{});},0);
   const skuLine=`${sku?`<span>${esc(sku)}</span>`:''}${badge?`<span class="tag">${esc(badge)}</span>`:''}`;
   const prHtml=rp?`${off(rp)?`<span>${pct(rp,'tint')}${was(rp)}</span>`:''}${price(rp)}`:'';
-  const linkHtml=spItem?`<button class="reco-bc" data-recobc="${esc(sku)}">${T().scan}</button>`:(i<0?`<a class="reco-link" href="${esc(p?url(p):href||nike(sku))}" target="_blank" rel="noopener">${T().live}</a>`:'');
+  const liveHref=(href||edited?.url||edited?.link||(p?url(p):null)|| (sku?nike(sku):null));
+  const linkHtml=liveHref?`<a class="reco-link" href="${esc(liveHref)}" target="_blank" rel="noopener noreferrer">${T().live}</a>`:'';
   return `${thumb}<div class="reco-body"><b>${altTxt}</b><span class="sku">${skuLine}</span><p>${esc(trRecoCopy(sku,copy))}</p></div><div class="reco-pr">${prHtml}${linkHtml}</div>`;
 }
 function select(i,c=cat,m=shelfMode){
@@ -1529,14 +1602,67 @@ async function saveTabletPhoto(input){
  }catch(e){p.imageUrl=previous;alert('사진 저장 실패: '+e.message);}
  finally{if(objectUrl)URL.revokeObjectURL(objectUrl);input.value='';}
 }
-document.addEventListener('change',e=>{if(e.target.matches('#editRows input[data-photo]'))saveTabletPhoto(e.target);});
+// Standard gallery upload removed: AI cutout is the single photo workflow.
+
+// Optional AI cutout. Loads the model only when requested, never changes the original until confirmed.
+const cutoutDlg=document.createElement('dialog');cutoutDlg.id='dsisCutoutDialog';cutoutDlg.style.cssText='max-width:min(92vw,680px);max-height:88dvh;overflow-y:auto;padding:20px;border:0;border-radius:18px;margin:auto;background:white;color:#111';
+cutoutDlg.innerHTML='<h2 style="margin-bottom:12px">AI 배경 제거 미리보기</h2><p id="cutoutStatus" role="status" style="margin-bottom:12px">사진을 선택하세요.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b>원본</b><img id="cutoutBefore" alt="원본" style="width:100%;height:190px;object-fit:contain;background:#eee"></div><div><b>배경 제거</b><img id="cutoutAfter" alt="결과" style="width:100%;height:190px;object-fit:contain;background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 50%/18px 18px"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button type="button" class="btn w" id="cutoutApply" disabled>투명 PNG 적용</button><button type="button" class="pill" id="cutoutCancel">취소</button></div>';
+document.body.appendChild(cutoutDlg);
+const cutoutPicker=document.createElement('input');cutoutPicker.type='file';cutoutPicker.accept='image/png,image/jpeg,image/webp';cutoutPicker.hidden=true;document.body.appendChild(cutoutPicker);
+let cutoutTarget=null,cutoutBlob=null,cutoutBeforeUrl='',cutoutAfterUrl='';
+function cutoutClear(){if(cutoutBeforeUrl)URL.revokeObjectURL(cutoutBeforeUrl);if(cutoutAfterUrl)URL.revokeObjectURL(cutoutAfterUrl);cutoutBeforeUrl='';cutoutAfterUrl='';cutoutBlob=null;cutoutPicker.value='';}
+cutoutDlg.querySelector('#cutoutCancel').addEventListener('click',()=>cutoutDlg.close());
+cutoutDlg.addEventListener('close',cutoutClear);
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-cutout],button[data-guide-cutout]');if(!b)return;cutoutTarget=b.dataset.guideCutout!==undefined?{guide:true,sport:document.getElementById('guideEditSport').value,index:Number(b.dataset.guideCutout)}:{cat:$('#editCat').value,shelf:$('#editShelf').value,gender:editGender(),index:Number(b.dataset.cutout)};cutoutPicker.click()});
+cutoutPicker.addEventListener('change',async()=>{
+ const file=cutoutPicker.files?.[0];if(!file)return;
+ if(file.size>15*1024*1024){alert('15MB 이하 JPG/PNG/WebP 파일을 선택하세요.');cutoutPicker.value='';return}
+ cutoutClear();cutoutBeforeUrl=URL.createObjectURL(file);cutoutDlg.querySelector('#cutoutBefore').src=cutoutBeforeUrl;cutoutDlg.querySelector('#cutoutAfter').removeAttribute('src');cutoutBlob=file;cutoutDlg.querySelector('#cutoutApply').disabled=false;cutoutDlg.querySelector('#cutoutApply').textContent='원본 사진 적용';
+ cutoutDlg.querySelector('#cutoutStatus').textContent='AI 모델을 불러오고 배경을 제거하는 중입니다. 첫 실행은 시간이 걸릴 수 있습니다.';cutoutDlg.showModal();
+ try{
+  const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
+  const remove=mod.removeBackground||mod.default;
+  if(typeof remove!=='function')throw Error('배경 제거 모듈을 실행할 수 없습니다.');
+  const processed=await Promise.race([remove(file,{progress:(key,current,total)=>{if(total)cutoutDlg.querySelector('#cutoutStatus').textContent='AI 처리 중 '+Math.round(current/total*100)+'%';}}),new Promise((_,reject)=>setTimeout(()=>reject(Error('AI 처리 시간 초과')),45000))]);cutoutBlob=processed;
+  cutoutAfterUrl=URL.createObjectURL(cutoutBlob);cutoutDlg.querySelector('#cutoutAfter').src=cutoutAfterUrl;
+  cutoutDlg.querySelector('#cutoutStatus').textContent='완료! 결과를 확인하고 적용을 누르세요.';cutoutDlg.querySelector('#cutoutApply').textContent='투명 PNG 적용';cutoutDlg.querySelector('#cutoutApply').disabled=false;
+ }catch(err){cutoutDlg.querySelector('#cutoutStatus').textContent='AI 배경 제거 실패: '+err.message+' · 원본 사진 적용은 가능합니다.';cutoutDlg.querySelector('#cutoutApply').textContent='원본 사진 적용';cutoutDlg.querySelector('#cutoutApply').disabled=false;}
+});
+cutoutDlg.querySelector('#cutoutApply').addEventListener('click',async()=>{
+ if(!cutoutBlob||!cutoutTarget)return;
+ const {cat,shelf,gender,index}=cutoutTarget,p=cutoutTarget.guide?null:getShelfList(cat,shelf,gender)[index];if(!cutoutTarget.guide&&!p)return;
+ const guideKey=cutoutTarget.guide?cutoutTarget.sport+':'+index:null;const old=cutoutTarget.guide?SPORT_CUSTOM_IMAGES[guideKey]:p.imageUrl,btn=cutoutDlg.querySelector('#cutoutApply');btn.disabled=true;
+ try{
+  const bitmap=await createImageBitmap(cutoutBlob);const scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));
+  const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(bitmap.width*scale));cv.height=Math.max(1,Math.round(bitmap.height*scale));cv.getContext('2d').drawImage(bitmap,0,0,cv.width,cv.height);bitmap.close();
+  const data=cv.toDataURL('image/png');if(cutoutTarget.guide){await guideImagePut(guideKey,data);SPORT_CUSTOM_IMAGES[guideKey]=data;const payload={images:Object.fromEntries(Object.entries(SPORT_CUSTOM_IMAGES).filter(([k,v])=>!String(v).startsWith('data:')))};for(const sport of SPORTS)payload[sport]={moods:SPORT_FINDER[sport].moods};localStorage.setItem(SPORT_GUIDE_KEY,JSON.stringify(payload));render();}else{await productImagePut(imageKey(p),data);p.imageUrl=data;const imageField=document.querySelectorAll('.edit')[index]?.querySelector('input[data-f="imageUrl"]');if(imageField){imageField.value='dsis-idb:'+imageKey(p);imageField.dataset.imageApplied='yes';}p.edited=[...new Set([...(p.edited||[]),'imageUrl'])];if(!persist())throw Error('상품정보 저장 실패');render();}
+  cutoutDlg.close();alert('투명 PNG 저장 완료 · 이 기기에만 저장됩니다.');
+ }catch(err){if(cutoutTarget.guide){if(old===undefined)delete SPORT_CUSTOM_IMAGES[guideKey];else SPORT_CUSTOM_IMAGES[guideKey]=old;}else p.imageUrl=old;cutoutDlg.querySelector('#cutoutStatus').textContent='저장 실패: '+err.message;btn.disabled=false;}
+});
+
+document.addEventListener('input',e=>{
+  const el=e.target;if(!el.matches?.('.edit input[data-f="originalPrice"],.edit input[data-f="discountRate"],.edit input[data-f="price"]'))return;
+  const box=el.closest('.edit'),base=box.querySelector('[data-f="originalPrice"]'),rate=box.querySelector('[data-f="discountRate"]'),sale=box.querySelector('[data-f="price"]');
+  if(!base||!rate||!sale)return;
+  const b=Math.max(0,Math.round(Number(base.value)||0));
+  if(el===sale){rate.value=b?Math.max(0,Math.min(100,Math.round((1-(Number(sale.value)||0)/b)*100))):0;}
+  else{const r=Math.max(0,Math.min(100,Number(rate.value)||0));sale.value=Math.round(b*(1-r/100));}
+});
 function editor(){
   const c=$('#editCat').value;
   $('#genderEditControl').style.display=$('#editShelf').value==='recommended'?'block':'none';
   [...$('#editCat').options].forEach(o=>o.text=o.value.toUpperCase()+' · '+($('#editShelf').value==='top5'?'TOP 5':'송도 TOP 5'));
+  const autoView=$('#editShelf').value==='recommended'&&editGender()==='all';
+  const addButton=$('#s1 [data-act="add"]');if(addButton)addButton.hidden=autoView;
+  const restoreButton=$('#s1 [data-act="restore"]');if(restoreButton)restoreButton.hidden=autoView;
+  if(autoView){
+   const list=songdoAutoAll(c);
+   $('#editRows').innerHTML='<div style="padding:14px;border-radius:12px;background:#eaf7ed;margin:12px 0"><strong>전체 TOP 5 자동 구성 · 편집 불필요</strong><p style="font-size:12px;margin-top:7px">남성 2개 + 여성 2개 + 키즈 1개. 동일 품번은 한 번만 표시하며 빈자리는 다른 등록 상품으로 채웁니다. 수정은 성별 박스에서 해주세요.</p></div>'+(list.length?list.map((p,i)=>`<div style="display:flex;gap:12px;align-items:center;background:white;padding:12px;margin:8px 0;border:1px solid #ddd;border-radius:12px"><b>${i+1}</b><img src="${esc(img(p))}" alt="" style="width:70px;height:70px;object-fit:contain"><div><strong>${esc(p.name||p.ko||p.sku)}</strong><div style="font-size:12px">${esc(p.sku)} · ${won(p.price)}</div></div></div>`).join(''):'<p>등록된 상품이 없습니다. 남성/여성/키즈에 상품을 먼저 등록하세요.</p>');
+   return;
+  }
   const f=(p,k,l,cls='',type='text')=>`<label class="${cls}">${l}<input class="field" type="${type}" data-f="${k}" value="${esc(p[k])}"${k==='barcode'?' placeholder="비우면 사이즈별 UPC"':''}></label>`;
   const tog=(p,i)=>`<div class="full"><p class="note" style="margin:0">사이즈를 탭하면 주문가능 / 품절이 바로 바뀝니다</p><div class="sizes tog" data-i="${i}" role="group" aria-label="주문 가능 사이즈">${sizesOf(p,c).map(s=>`<button data-tog="${esc(s.label)}" aria-pressed="${s.avail}">${esc(s.label)}</button>`).join('')}</div></div>`;
-  $('#editRows').innerHTML=getShelfList(c,$('#editShelf').value,editGender()).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f(p,'price','가격','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<label class="full" style="display:block;margin:8px 0">📷 패드 갤러리에서 사진 선택<input type="file" accept="image/*,.avif,.heic,.heif,.jpg,.jpeg,.jfif,.png,.webp,.gif,.bmp,.tif,.tiff" data-photo="${i}" style="display:block;width:100%;margin:7px 0"></label><div class="full" style="font-size:12px;opacity:.8">사진은 자동으로 축소해 이 패드에 저장합니다. 다른 패드에는 공유되지 않습니다.</div><div class="full" style="margin:8px 0"><strong>사이즈별 UPC 관리</strong><div style="font-size:12px;opacity:.75">사이즈와 UPC를 입력하고 제품 저장을 누르세요.</div>${sizesOf(p,c).map((sz,j)=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input class="field" data-size-label="${j}" aria-label="사이즈" value="${esc(sz.label)}" style="width:30%;min-width:0"><input class="field" data-size-upc="${j}" aria-label="사이즈별 UPC" placeholder="UPC" value="${esc(sz.upc||'')}" style="width:70%;min-width:0"></label>`).join('')}<button type="button" class="pill" data-addsize="${i}">사이즈 추가</button></div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
+  $('#editRows').innerHTML=getShelfList(c,$('#editShelf').value,editGender()).map((p,i)=>`<div class="edit">${f(p,'name','제품명','full')}${f(p,'sku','품번(SKU)')}${f(p,'barcode','바코드 직접 지정(UPC/품번)')}${f({...p,originalPrice:p.originalPrice||p.price},'originalPrice','정상가 (원)','','number')}${f({...p,discountRate:off(p)},'discountRate','할인율 (%)','','number')}${f(p,'price','할인가 (원)','','number')}${f(p,'badge','배지')}${f(p,'imageUrl','제품 이미지 경로 (images/품번.png)','full')}<div class="full" style="margin:8px 0"><button type="button" class="pill" data-cutout="${i}">✨ 사진 선택 · AI 배경 제거</button><small style="display:block;margin-top:6px">인터넷 연결 필요 · 결과 확인 후 투명 PNG 저장</small></div><div class="full" style="margin:8px 0"><strong>사이즈별 UPC 관리</strong><div style="font-size:12px;opacity:.75">사이즈와 UPC를 입력하고 제품 저장을 누르세요.</div>${sizesOf(p,c).map((sz,j)=>`<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input class="field" data-size-label="${j}" aria-label="사이즈" value="${esc(sz.label)}" style="width:30%;min-width:0"><input class="field" data-size-upc="${j}" aria-label="사이즈별 UPC" placeholder="UPC" value="${esc(sz.upc||'')}" style="width:70%;min-width:0"></label>`).join('')}<button type="button" class="pill" data-addsize="${i}">사이즈 추가</button></div>${tog(p,i)}<div class="full two"><button class="btn w" data-save="${i}">저장</button><button class="btn" data-del="${i}">삭제</button></div></div>`).join('');
 }
 
 /* attract screen: a modal dialog, so a refresh in progress waits for it like for any other sheet */
@@ -1578,7 +1704,17 @@ $('#aBrand').prepend($('.lockup svg').cloneNode(true));
 // touchend, not just click: swipes and long presses wake it too, and preventDefault keeps the tap from reaching the button underneath
 ['click','touchend','keydown'].forEach(t=>$('#attract').addEventListener(t,e=>{e.preventDefault();$('#attract').close()}));
 $('#bc').addEventListener('close',()=>{if(bcItem){bcItem=null;render()}});
-$('#attract').addEventListener('close',()=>{clearTimeout(slideT);const s=show[slide],t=allItems().find(x=>x.p.sku===s.p.sku)||s;select(t.i,t.c,t.m)}); // by SKU: a sync under the idle screen can reorder the shelf
+$('#attract').addEventListener('close',async()=>{
+ clearTimeout(slideT);const chosen=show[slide];if(!chosen)return;
+ const sku=chosen.p.sku,c=chosen.c;
+ genderFilter='all';big295Mode=false;varSku=null;
+ const list=songdoAutoAll(c);const i=Math.max(0,list.findIndex(p=>p.sku===sku));
+ select(i,c,'recommended');
+ // Restore the image for this exact SKU after switching from the idle view.
+ const p=list[i];if(p?.imageUrl?.startsWith('dsis-idb:')){
+  try{const stored=await productImageGet(p.imageUrl.slice('dsis-idb:'.length));if(stored?.startsWith('data:image/')){p.imageUrl=stored;render();}}catch(e){console.warn('Idle return image restore',sku,e);}
+ }
+});
 ['pointerdown','touchstart','keydown','wheel','input','click','close'].forEach(t=>document.addEventListener(t,arm,{capture:true,passive:true}));
 arm();
 
@@ -1589,8 +1725,8 @@ const ACT={
     if(lang!=='ko'){lang='ko';applyLang()}
     // items staff added have no Nike.com size list, so nothing says they can be ordered
     const orderable=allItems().filter(({p})=>p.sizes?.some(s=>s.avail));
-    // Seven distinct product slides from the embedded TOP5, rotating every 4.5 seconds.
-    const candidates=CATS.flatMap(c=>data[c].map((p,i)=>({p,c,i,m:'top5'})));
+    // Seven distinct slides from current edited Songdo TOP5, rotating every 4.5 seconds.
+    const candidates=CATS.flatMap(c=>songdoAutoAll(c).map((p,i)=>({p,c,i,m:'recommended'})));
     const unique=new Set();
     show=candidates.filter(x=>{if(!x.p?.sku||unique.has(x.p.sku))return false;unique.add(x.p.sku);return true}).slice(0,7);
     if(!show.length)return toast('주문 가능한 상품이 없어 대기 화면을 열 수 없습니다');
@@ -1650,31 +1786,47 @@ document.addEventListener('click',e=>{
   else if(d.sw){varSku=d.sw;render();replay(t,'pop')}
   else if(d.card){const i=+d.card,now=Date.now(),dbl=lastTap.i===i&&now-lastTap.t<450;lastTap={i,t:dbl?0:now};select(i);if(dbl)openBarcode()}
   else if(d.go)select(+d.go);
-  else if(d.mood){mood=+d.mood;const sku=activeFinder().moods[mood]?.[1];const vi=sku?visibleList().findIndex(p=>p.sku===sku):-1;if(vi>=0)select(vi,cat,shelfMode);else{const ti=sku?data[cat].findIndex(p=>p.sku===sku):-1;ti<0?render():select(ti,cat,'top5')}replay(t,'pop')}
+  else if(d.mood){mood=+d.mood;const sku=activeFinder().moods[mood]?.[1];const vi=sku?visibleList().findIndex(p=>p.sku===sku):-1;if(vi>=0)select(vi,cat,shelfMode);else{const ti=sku?data[cat].findIndex(p=>p.sku===sku):-1;ti<0?render():select(ti,cat,'recommended')}replay(t,'pop')}
   else if(d.scan){select(+d.scan);openBarcode()}
   else if(d.hit){const [c,i,m]=d.hit.split(':');select(+i,c,m);$('#searchDlg').close();openBarcode()}
   else if(d.stab){press(t.parentNode,[...t.parentNode.children].indexOf(t));['s1','s2','s3'].forEach(id=>$('#'+id).hidden=id!==d.stab)}
   else if(d.addsize!==undefined){
     const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value,editGender())[Number(d.addsize)];
     if(!p)return;
-    p.sizes=[...sizesOf(p,c),{label:'',upc:'',avail:true}];
-    // New size is kept as a draft until the product Save button is clicked.
-    editor();
+    // Append only one row in the existing DOM. Do not redraw the editor or discard unsaved values.
+    const box=t.closest('.edit');
+    const rows=box?.querySelectorAll('input[data-size-label]');
+    if(!box||!rows)return;
+    const j=rows.length;
+    const row=document.createElement('label');
+    row.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';
+    const label=document.createElement('input');label.className='field';label.dataset.sizeLabel=String(j);label.setAttribute('aria-label','사이즈');label.style.cssText='width:30%;min-width:0';
+    const upc=document.createElement('input');upc.className='field';upc.dataset.sizeUpc=String(j);upc.setAttribute('aria-label','사이즈별 UPC');upc.placeholder='UPC';upc.style.cssText='width:70%;min-width:0';
+    row.append(label,upc);t.before(row);
+    label.focus();
   }
   else if(d.save){
     const c=$('#editCat').value,p=getShelfList(c,$('#editShelf').value,editGender())[+d.save],old=p.sku;
     t.closest('.edit').querySelectorAll('input[data-f]').forEach(n=>{
-      const k=n.dataset.f,v=k==='price'?Math.max(0,+n.value||0):n.value.trim();
+      const k=n.dataset.f;if(['price','originalPrice','discountRate'].includes(k))return;if(k==='imageUrl'&&(n.dataset.imageApplied==='yes'||(n.value.trim()===''&&typeof p.imageUrl==='string'&&p.imageUrl.startsWith('data:image/'))))return;const v=n.value.trim();
       if(v!==(p[k]??''))p.edited=[...new Set([...p.edited||[],k])];
       p[k]=v;
     });
     const rows=t.closest('.edit');
+    const normal=Math.max(0,Math.round(Number(rows.querySelector('[data-f="originalPrice"]')?.value)||0));
+    const rate=Math.max(0,Math.min(100,Number(rows.querySelector('[data-f="discountRate"]')?.value)||0));
+    const finalPrice=Math.max(0,Math.round(Number(rows.querySelector('[data-f="price"]')?.value)||0));
+    if(finalPrice>normal){alert('할인가는 정상가보다 높을 수 없습니다.');return;}
+    p.originalPrice=normal;
+    p.price=rate===0?normal:finalPrice;
+    p.discountRate=normal>0?Math.round((1-p.price/normal)*100):0;
+    p.edited=[...new Set([...(p.edited||[]),'price','originalPrice'])];
     const labels=[...rows.querySelectorAll('input[data-size-label]')];
     p.sizes=labels.map(n=>{
       const j=Number(n.dataset.sizeLabel),label=n.value.trim();
       const upc=rows.querySelector('input[data-size-upc="'+j+'"]')?.value.trim()||'';
       const existing=(p.sizes||[])[j]||{};
-      return {...existing,label,upc,avail:existing.avail!==false};
+      return {...existing,label,upc,avail:rows.querySelector('input[data-size-upc="'+j+'"]')?.dataset.avail==='no'?false:rows.querySelector('input[data-size-upc="'+j+'"]')?.dataset.avail==='yes'?true:existing.avail!==false};
     }).filter(x=>x.label);
     if(p.sku!==old){
       // another product's sizes would draw another product's UPC
@@ -1682,13 +1834,13 @@ document.addEventListener('click',e=>{
       p.nikeUrl=n?n.nikeUrl:nike(p.sku);if(!p.sizes.length)p.sizes=n&&clone(n.sizes);p.stockUpdated=n&&n.stockUpdated;p.ko=n?.ko;p.subtitle=n?.subtitle;
       delete p.stockBy;szOf=null;editor();
     }
-    if(persist()){render();alert('저장되었습니다!')}
+    if(persist()){editor();render();alert('저장되었습니다!')}
   }
   else if(d.del){
     const l=getShelfList($('#editCat').value,$('#editShelf').value,editGender());
     if(l.length<2)return alert('카테고리에는 상품이 1개 이상 필요합니다.');
     if(!confirm(`'${l[+d.del].name}' 상품을 삭제할까요?`))return;
-    l.splice(+d.del,1);persist();editor();select(idx<getShelfList().length?idx:0);
+    l.splice(+d.del,1);persist();editor();idx=0;render();
   }
 });
 document.addEventListener('touchstart',()=>{},{passive:true}); // iOS Safari applies :active only when a touch listener exists
@@ -1781,13 +1933,13 @@ const root=document.getElementById('sportGuideEditor'),sportSelect=document.getE
 const fields=[['label','단계 / 유형'],['sku','품번 (SKU)'],['copy','추천 설명'],['tag','태그'],['name','제품명'],['href','나이키 제품 URL']];
 function draw(){const sport=sportSelect.value;rows.innerHTML=SPORT_FINDER[sport].moods.map((row,i)=>{
  const inputs=fields.map(([key,title],j)=>`<label style="display:block;margin:7px 0;font-size:12px">${title}${j===2?`<textarea class="field" data-gfield="${j}" rows="2" style="display:block;width:100%;box-sizing:border-box">${esc(row[j]||'')}</textarea>`:`<input class="field" data-gfield="${j}" value="${esc(row[j]||'')}" style="display:block;width:100%;box-sizing:border-box">`}</label>`).join('');
- return `<div class="edit" data-grow="${i}" style="display:block;margin:10px 0;padding:12px;border:1px solid #ddd;border-radius:10px"><strong>${i+1}. ${esc(row[0])}</strong>${inputs}<label style="display:block;margin:7px 0;font-size:12px">이미지 URL 또는 경로<input class="field" data-gimage value="${esc(SPORT_CUSTOM_IMAGES[sport+':'+i]||'')}" placeholder="https://... 또는 images/파일명.png" style="display:block;width:100%;box-sizing:border-box"></label><button type="button" class="btn w" data-gsave="${i}">이 제품 저장</button> <button type="button" class="pill" data-greset="${i}">기본값 복원</button></div>`;
+ return `<div class="edit" data-grow="${i}" style="display:block;margin:10px 0;padding:12px;border:1px solid #ddd;border-radius:10px"><strong>${i+1}. ${esc(row[0])}</strong>${inputs}<label style="display:block;margin:7px 0;font-size:12px">이미지 URL 또는 경로<input class="field" data-gimage value="${esc(SPORT_CUSTOM_IMAGES[sport+':'+i]||'')}" placeholder="https://... 또는 images/파일명.png" style="display:block;width:100%;box-sizing:border-box"></label><div class="guide-ai-upload"><button type="button" class="guide-ai-pill" data-guide-cutout="${i}">✨ 사진 선택 · AI 배경 제거</button><div class="guide-ai-hint">인터넷 연결 필요 · 결과 확인 후 투명 PNG 저장</div></div><button type="button" class="btn w" data-gsave="${i}">이 제품 저장</button> <button type="button" class="pill" data-greset="${i}">기본값 복원</button></div>`;
 }).join('');}
-function save(){const payload={images:SPORT_CUSTOM_IMAGES};for(const sport of SPORTS)payload[sport]={moods:SPORT_FINDER[sport].moods};try{localStorage.setItem(SPORT_GUIDE_KEY,JSON.stringify(payload));status.textContent='저장 완료 · 이 패드에 적용되었습니다.';render();return true}catch(e){status.textContent='저장 실패: 기기 저장공간을 확인하세요.';return false}}
+function save(){const payload={images:Object.fromEntries(Object.entries(SPORT_CUSTOM_IMAGES).filter(([k,v])=>!String(v).startsWith('data:')))};for(const sport of SPORTS)payload[sport]={moods:SPORT_FINDER[sport].moods};try{localStorage.setItem(SPORT_GUIDE_KEY,JSON.stringify(payload));status.textContent='저장 완료 · 이 패드에 적용되었습니다.';render();return true}catch(e){status.textContent='저장 실패: 기기 저장공간을 확인하세요.';return false}}
 sportSelect.addEventListener('change',()=>{status.textContent='';draw()});
-root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const sport=sportSelect.value;
-if(b.dataset.gsave!==undefined){const i=Number(b.dataset.gsave),box=b.closest('[data-grow]');const values=[...box.querySelectorAll('[data-gfield]')].map(x=>x.value.trim());if(!values[0]||!values[1]){status.textContent='단계/유형과 품번을 입력하세요.';return}if(values[5]&&!/^https:\/\//.test(values[5])){status.textContent='나이키 제품 URL은 https:// 로 시작해야 합니다.';return}SPORT_FINDER[sport].moods[i]=values;const img=box.querySelector('[data-gimage]').value.trim();if(img)SPORT_CUSTOM_IMAGES[sport+':'+i]=img;else delete SPORT_CUSTOM_IMAGES[sport+':'+i];if(save())draw();}
-if(b.dataset.greset!==undefined){const i=Number(b.dataset.greset);if(!confirm('이 추천 제품을 기본값으로 복원할까요?'))return;SPORT_FINDER[sport].moods[i]=[...SPORT_GUIDE_DEFAULT[sport].moods[i]];delete SPORT_CUSTOM_IMAGES[sport+':'+i];if(save())draw();}
+root.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const sport=sportSelect.value;
+if(b.dataset.gsave!==undefined){const i=Number(b.dataset.gsave),box=b.closest('[data-grow]');const values=[...box.querySelectorAll('[data-gfield]')].map(x=>x.value.trim());if(!values[0]||!values[1]){status.textContent='단계/유형과 품번을 입력하세요.';return}if(values[5]&&!/^https:\/\//.test(values[5])){status.textContent='나이키 제품 URL은 https:// 로 시작해야 합니다.';return}SPORT_FINDER[sport].moods[i]=values;const img=box.querySelector('[data-gimage]').value.trim();if(img)SPORT_CUSTOM_IMAGES[sport+':'+i]=img;else delete SPORT_CUSTOM_IMAGES[sport+':'+i];if(!img||!img.startsWith('data:'))await guideImageDelete(sport+':'+i).catch(console.warn);await guideImageDelete(sport+':'+i).catch(console.warn);if(save()){draw();alert('제품 정보가 저장되었습니다.');}}
+if(b.dataset.greset!==undefined){const i=Number(b.dataset.greset);if(!confirm('이 추천 제품을 기본값으로 복원할까요?'))return;SPORT_FINDER[sport].moods[i]=[...SPORT_GUIDE_DEFAULT[sport].moods[i]];delete SPORT_CUSTOM_IMAGES[sport+':'+i];await guideImageDelete(sport+':'+i).catch(console.warn);if(save())draw();}
 });draw();
 })();
 </script>
@@ -1803,12 +1955,25 @@ body.product-edit-open> :not(#productEditPage):not(script):not(style){display:no
 #productEditPage #editCat,#productEditPage #editGender,#productEditPage #guideEditSport{display:none}
 #productEditPage .edit{background:white}
 @media(max-width:550px){#productEditPage{padding:10px}#productEditPage .choice-boxes{gap:5px}#productEditPage .choice-boxes button{font-size:12px;padding:8px 2px}}
+
+/* iPad: the original kiosk locks body scrolling; unlock ONLY the editor route. */
+html:has(body.product-edit-open){height:auto!important;min-height:100%;overflow-y:auto!important;overscroll-behavior-y:auto!important;-webkit-overflow-scrolling:touch}
+body.product-edit-open{display:block!important;height:auto!important;min-height:100vh!important;min-height:100dvh!important;overflow-x:hidden!important;overflow-y:auto!important;touch-action:pan-y!important;overscroll-behavior-y:auto!important;-webkit-overflow-scrolling:touch!important}
+body.product-edit-open #productEditPage{display:block!important;height:auto!important;min-height:100vh;min-height:100dvh;overflow:visible!important;touch-action:pan-y!important;-webkit-overflow-scrolling:touch}
+body.product-edit-open #productEditPage .page-inner,
+body.product-edit-open #productEditMount,
+body.product-edit-open #s1,
+body.product-edit-open #editRows,
+body.product-edit-open #guideEditRows{height:auto!important;max-height:none!important;overflow:visible!important;touch-action:pan-y!important}
+body.product-edit-open #productEditPage input,
+body.product-edit-open #productEditPage textarea{touch-action:auto!important}
 </style>
 <section id="productEditPage" aria-label="상품 편집 페이지"><div class="page-inner"><header class="page-header"><h2 style="margin:0">상품 편집 · NIKE SONGDO</h2><button type="button" class="pill" id="productEditBack">← 매장 화면</button></header><div id="productEditMount"></div></div></section>
 <script>
 (function(){
 const page=document.getElementById('productEditPage'),mount=document.getElementById('productEditMount'),staff=document.getElementById('staff'),s1=document.getElementById('s1');
 const originalParent=s1.parentNode,originalNext=s1.nextSibling;
+page.appendChild(document.getElementById('dsisCutoutDialog'));
 const openBtn=document.createElement('button');openBtn.type='button';openBtn.className='btn w';openBtn.textContent='상품 편집 페이지로 이동';openBtn.style.margin='12px 0';originalParent.insertBefore(openBtn,s1);
 // STAFF popup: no inline editor, only informational tabs and a bottom navigation button.
 staff.appendChild(openBtn);
@@ -1823,22 +1988,328 @@ function selectStaffTab(id){
 staffTabs.addEventListener('click',e=>{const b=e.target.closest('[data-stab]');if(b)selectStaffTab(b.dataset.stab)});
 selectStaffTab('s2');
 
-const modeNav=document.createElement('nav');modeNav.id='productModeNav';modeNav.setAttribute('aria-label','편집 종류 선택');modeNav.innerHTML='<button type="button" data-mode="top5" aria-pressed="true">TOP 5 편집</button><button type="button" data-mode="recommended" aria-pressed="false">송도 TOP 5 편집</button><button type="button" data-mode="guide" aria-pressed="false">종목별 신발 가이드 편집</button>';
+const modeNav=document.createElement('nav');modeNav.id='productModeNav';modeNav.setAttribute('aria-label','편집 종류 선택');modeNav.innerHTML='<button type="button" data-mode="recommended" aria-pressed="true">송도 TOP 5 편집</button><button type="button" data-mode="lower" aria-pressed="false">비즈·젠더별 하단 추천 편집</button>';
 mount.appendChild(modeNav);
-const style=document.createElement('style');style.textContent=`#staff .stabs::before{display:none!important}#staff .stabs button{transition:background .15s,color .15s}#productModeNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}#productModeNav button{border:2px solid #ddd;border-radius:14px;padding:18px 8px;background:white;color:#111;font-weight:800;cursor:pointer}#productModeNav button[aria-pressed=true]{background:#111;color:white;border-color:#111}#productEditPage[data-mode=guide] #editShelfTabs,#productEditPage[data-mode=guide] #editShelfHeading,#productEditPage[data-mode=guide] #genderEditControl,#productEditPage[data-mode=guide] #editCat,#productEditPage[data-mode=guide] #editRows,#productEditPage[data-mode=guide] #songdoScreenSettings{display:none!important}#productEditPage[data-mode=guide] #sportGuideEditor{display:block!important}#productEditPage:not([data-mode=guide]) #sportGuideEditor{display:none!important}#productEditPage #editShelfTabs{display:none!important}#productEditPage .idle{display:none!important}@media(max-width:480px){#productModeNav{gap:5px}#productModeNav button{font-size:12px;padding:12px 4px}}`;
+const style=document.createElement('style');style.textContent=`#staff .stabs::before{display:none!important}#staff .stabs button{transition:background .15s,color .15s}#productModeNav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}#productModeNav button{border:2px solid #ddd;border-radius:14px;padding:18px 8px;background:white;color:#111;font-weight:800;cursor:pointer}#productModeNav button[aria-pressed=true]{background:#111;color:white;border-color:#111}#productEditPage[data-mode=guide] #editShelfTabs,#productEditPage[data-mode=guide] #editShelfHeading,#productEditPage[data-mode=guide] #genderEditControl,#productEditPage[data-mode=guide] #editCat,#productEditPage[data-mode=guide] #editRows,#productEditPage[data-mode=guide] #songdoScreenSettings{display:none!important}#productEditPage[data-mode=guide] #sportGuideEditor{display:block!important}#productEditPage:not([data-mode=guide]) #sportGuideEditor{display:none!important}#productEditPage #editShelfTabs{display:none!important}#productEditPage .idle{display:none!important}@media(max-width:480px){#productModeNav{gap:5px}#productModeNav button{font-size:12px;padding:12px 4px}}`;
 document.head.appendChild(style);
-function setMode(mode){page.dataset.mode=mode;modeNav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));if(mode!=='guide'){const shelf=document.querySelector('[data-edit-shelf="'+mode+'"]');if(shelf)shelf.click();}window.scrollTo(0,0)}
+function setMode(mode){page.dataset.mode=mode;modeNav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));if(mode!=='guide'&&mode!=='lower'){const shelf=document.querySelector('[data-edit-shelf="'+mode+'"]');if(shelf)shelf.click();}window.scrollTo(0,0)}
 modeNav.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)setMode(b.dataset.mode)});
+
+// Lower recommendation editor: each category and gender has an independent editable view.
+const lowerPanel=document.createElement('section');lowerPanel.id='dsisLowerEditor';
+lowerPanel.innerHTML=`<h2>비즈 · 젠더별 하단 추천 편집</h2><p style="font-size:13px;color:#555">각 추천 탭의 이름, 품번, 설명, 태그, 상품명을 수정합니다. 이미지·가격·UPC는 해당 SKU의 상품 편집에서 관리합니다.</p><div class="lowerSelect"><label>비즈<select id="lowerCat"><option value="footwear">FW 신발</option><option value="apparel">AP 의류</option><option value="equipment">EQ 용품</option></select></label><label>젠더<select id="lowerGender"><option value="all">전체</option><option value="men">남성</option><option value="women">여성</option><option value="kids">키즈</option></select></label></div><div id="lowerSportWrap"><label>종목 선택<select id="lowerSport"><option value="running">러닝</option><option value="football">축구</option><option value="tennis">테니스</option><option value="basketball">농구</option><option value="training">트레이닝</option></select></label></div><label>추천 영역 제목<input id="lowerTitle"></label><div id="lowerRows"></div><button type="button" id="lowerAdd">+ 추천 탭 추가</button><button type="button" id="lowerSave">이 추천 리스트 저장</button><p id="lowerStatus" role="status"></p>`;
+modeNav.insertAdjacentElement('afterend',lowerPanel);
+const lowerStyle=document.createElement('style');lowerStyle.textContent=`#dsisLowerEditor{display:none;padding:16px;border:1px solid #ddd;border-radius:18px;background:#fff;margin:12px 0 30px}#productEditPage[data-mode="lower"] #dsisLowerEditor{display:block}#productEditPage[data-mode="lower"] #editShelfTabs,#productEditPage[data-mode="lower"] #editShelfHeading,#productEditPage[data-mode="lower"] #genderEditControl,#productEditPage[data-mode="lower"] #editCat,#productEditPage[data-mode="lower"] #editRows,#productEditPage[data-mode="lower"] #songdoScreenSettings,#productEditPage[data-mode="lower"] #sportGuideEditor{display:none!important}#dsisLowerEditor label{display:block;font-size:13px;font-weight:700;margin:8px 0}#dsisLowerEditor input,#dsisLowerEditor textarea,#dsisLowerEditor select{display:block;width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:9px;font:inherit;margin-top:4px}#dsisLowerEditor textarea{min-height:65px}#dsisLowerEditor .lowerSelect{display:grid;grid-template-columns:1fr 1fr;gap:10px}#dsisLowerEditor .lowerRow{border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0}#dsisLowerEditor button{padding:12px;border-radius:10px;border:1px solid #aaa;background:#fff;cursor:pointer;margin:5px}#dsisLowerEditor #lowerSave{background:#111;color:white}#dsisLowerEditor #lowerStatus{white-space:pre-wrap}#lowerTopicTabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0}#lowerTopicTabs button{border:2px solid #ddd;border-radius:12px;padding:15px 7px;font-weight:800;background:#fff;color:#111;margin:0}#lowerTopicTabs button[aria-pressed="true"]{background:#111;color:#fff;border-color:#111}#lowerProductPreview{display:grid;grid-template-columns:170px minmax(0,1fr) 170px;gap:16px;border:1px solid #ddd;border-radius:20px;background:#fafafa;padding:16px;margin:14px 0;align-items:center}#lowerProductPreview .lpImage{height:155px;border-radius:18px;background:linear-gradient(#9bc1fa,#548fd9);display:grid;place-items:center;overflow:hidden;color:white}#lowerProductPreview .lpImage img{width:100%;height:100%;object-fit:contain}#lowerProductPreview .lpBody{min-width:0}#lowerProductPreview #lpName{font-size:22px;font-weight:900;border:0;background:#e8f1ff;border-radius:10px;padding:8px}#lowerProductPreview .lpMeta{font-size:12px;color:#666;display:flex;gap:12px;margin:10px 0}#lowerProductPreview #lpDesc{font-size:14px;color:#555}#lowerProductPreview .lpPrice{text-align:right}#lowerProductPreview .lpPrice strong{display:block;color:#fa5000;font-size:24px}#lowerProductPreview .lpPrice small{color:#fa5000}#lowerProductPreview #lpSave{background:#fa5000;color:#fff;border:0;font-weight:800}#lowerProductPreview .lpPriceFields{display:grid;grid-template-columns:1fr 1fr;gap:8px}#lowerProductPreview .lpHint{font-size:11px;color:#777}#lowerProductPreview .lpUpload input{font-size:11px}@media(max-width:650px){#lowerProductPreview{grid-template-columns:105px 1fr}#lowerProductPreview .lpImage{height:115px}#lowerProductPreview .lpPrice{grid-column:1/-1;text-align:right}}`;document.head.append(lowerStyle);
+const LOWER_KEY='dsis_lower_finder_v1';
+const RECO_PRODUCTS_KEY='dsis_reco_products_v2';
+window.DSIS_RECO_PRODUCTS={};
+productImageGet('reco:metadata:v2').then(saved=>{if(saved&&typeof saved==='object'){window.DSIS_RECO_PRODUCTS=saved;render();}}).catch(()=>{});
+
+function applyLowerConfig(x){if(!x||typeof x!=='object')return;if(x.sportGenderFinder)for(const g of ['all','men','women'])Object.assign(SPORT_GENDER_FINDER[g],structuredClone(x.sportGenderFinder[g]||{}));for(const c of ['footwear','apparel','equipment']){if(x.finder?.[c]&&Array.isArray(x.finder[c].moods))FINDER[c]=structuredClone(x.finder[c]);for(const g of ['men','women','kids'])if(x.genderFinder?.[c]?.[g]&&Array.isArray(x.genderFinder[c][g].moods)){GENDER_FINDER[c]??={};GENDER_FINDER[c][g]=structuredClone(x.genderFinder[c][g]);}}}
+function lowerSnapshot(){return {finder:structuredClone(FINDER),genderFinder:structuredClone(GENDER_FINDER),sportGenderFinder:structuredClone(SPORT_GENDER_FINDER)}}
+try{applyLowerConfig(JSON.parse(localStorage.getItem(LOWER_KEY)||'null'))}catch(e){console.warn('lower recommendation restore',e)}
+const lowerCat=lowerPanel.querySelector('#lowerCat'),lowerGender=lowerPanel.querySelector('#lowerGender'),lowerRows=lowerPanel.querySelector('#lowerRows');
+const LOWER_TEMPLATES={
+ footwear:{kids:['등교 데일리','데일리 화이트','활동 블랙'],running:['입문','초보','중급','상급'],football:['천연잔디 FG','인조잔디 AG','풋살 TF','스피드','컨트롤','터치'],tennis:['입문 데일리','경량 베이퍼','안정 챌린지','스피드 프로'],basketball:['가드','스윙맨','올라운드','파워'],training:['저강도','중강도','고강도']},
+ apparel:{all:['써마핏','드라이핏','에어로핏','테크 플리스'],kids:['등교 후디','아우터 풀집','활동 조거']},
+ equipment:{all:['학생 등교','어린이 키즈','성인 러닝','성인 데일리','성인 헬스'],men:['헬스 더플백','러닝 벨트','데일리 백팩','데일리 37L'],women:['데일리 힙색','러닝 벨트','데일리 백팩','운동 더플백'],kids:['유치원 11L 미니','주니어 20L 등교','초등 21L']}
+};
+const lowerSport=lowerPanel.querySelector('#lowerSport');
+function fwSharedEditorOptions(){const fw=lowerCat.value==='footwear';for(const opt of lowerGender.options){if(opt.value==='men'||opt.value==='women')opt.hidden=fw;}if(fw&&(lowerGender.value==='men'||lowerGender.value==='women'))lowerGender.value='all';const all=lowerGender.querySelector('option[value="all"]');if(all)all.textContent=fw?'전체 (남성·여성 공통)':'전체';}
+
+function lowerIsSport(){return lowerCat.value==='footwear'&&lowerGender.value!=='kids'}
+function lowerConfig(){const c=lowerCat.value,g=lowerGender.value;if(lowerIsSport())return SPORT_GENDER_FINDER[g]?.[lowerSport.value]||SPORT_FINDER[lowerSport.value];return g==='all'?FINDER[c]:(GENDER_FINDER[c]?.[g]||FINDER[c])}
+function lowerExpected(){const c=lowerCat.value,g=lowerGender.value;return c==='footwear'?(g==='kids'?LOWER_TEMPLATES.footwear.kids:LOWER_TEMPLATES.footwear[lowerSport.value]):LOWER_TEMPLATES[c][g==='kids'?'kids':(c==='apparel'?'all':g)]}
+function lowerNormalized(cfg){const names=lowerExpected();const rows=cfg?.moods||[];return rows.length?rows.map(r=>[...r]):names.map((name,i)=>{const existing=rows.find(r=>String(r[0]).replace(/[·\s-]/g,'')===name.replace(/[·\s-]/g,''));const source=existing||((rows.length===names.length)?rows[i]:null);return [name,...(source?source.slice(1):['','','','',''])]})}
+
+function lowerRow(values=[]){const row=document.createElement('div');row.className='lowerRow';const labels=['추천 탭 이름','상품 품번(SKU)','추천 설명','태그','표시 상품명','상품 링크'];labels.forEach((label,i)=>{const el=document.createElement('label');el.textContent=label;const input=document.createElement(i===2?'textarea':'input');input.dataset.index=i;input.value=values[i]||'';el.append(input);row.append(el)});const del=document.createElement('button');del.type='button';del.textContent='이 추천 탭 삭제';del.onclick=()=>row.remove();row.append(del);lowerRows.append(row)}
+function lowerLoad(){fwSharedEditorOptions();const cfg=lowerConfig();lowerPanel.querySelector('#lowerSportWrap').style.display=lowerIsSport()?'block':'none';lowerPanel.querySelector('#lowerTitle').value=lowerIsSport()?'종목별 신발 가이드':(lowerCat.value==='apparel'?(lowerGender.value==='kids'?'키즈 의류 추천 리스트업':'소재 기술별 의류 추천'):(lowerCat.value==='footwear'?'키즈 신발 추천 리스트업':(cfg.title||'대상·용도별 용품 추천')));lowerRows.replaceChildren();lowerNormalized(cfg).forEach(lowerRow);lowerPanel.querySelector('#lowerStatus').textContent='선택한 비즈·젠더·종목의 추천 탭을 편집합니다. 상품 SKU와 설명을 입력하고 저장하세요.'}
+
+lowerCat.addEventListener('change',lowerLoad);lowerGender.addEventListener('change',lowerLoad);lowerSport.addEventListener('change',lowerLoad);lowerPanel.querySelector('#lowerAdd').onclick=()=>lowerRow([]);
+lowerPanel.querySelector('#lowerSave').onclick=()=>{const c=lowerCat.value,g=lowerGender.value;const moods=[...lowerRows.querySelectorAll('.lowerRow')].map(row=>[...row.querySelectorAll('[data-index]')].map(x=>x.value.trim()));if(!moods.length){alert('추천 탭을 입력하세요.');return;}const cfg={title:lowerPanel.querySelector('#lowerTitle').value.trim(),moods};if(lowerIsSport())SPORT_GENDER_FINDER[g][lowerSport.value]=cfg;else if(g==='all')FINDER[c]=cfg;else{GENDER_FINDER[c]??={};GENDER_FINDER[c][g]=cfg;}try{localStorage.setItem(LOWER_KEY,JSON.stringify(lowerSnapshot()))}catch(e){alert('브라우저 저장 공간 부족: '+e.message);return;}render();lowerPanel.querySelector('#lowerStatus').textContent='저장 완료. 통합 JSON 내보내기에 포함됩니다.';};
+lowerLoad();
+// Category-specific recommendation tabs, matching the sports guide selector.
+const lowerTabBar=document.createElement('div');lowerTabBar.id='lowerTopicTabs';
+lowerRows.parentNode.insertBefore(lowerTabBar,lowerRows);
+const lowerPreview=document.createElement('div');lowerPreview.id='lowerProductPreview';lowerTabBar.insertAdjacentElement('afterend',lowerPreview);
+function lowerFindProduct(sku){
+ if(!sku)return null;const matches=[],seen=new WeakSet(),id=String(sku).trim().toUpperCase();
+ const walk=x=>{if(!x||typeof x!=='object'||seen.has(x))return;seen.add(x);
+ if(String(x.sku||'').trim().toUpperCase()===id)matches.push(x);
+ for(const v of Object.values(x))if(v&&typeof v==='object')walk(v);};
+ walk(recommendedGender);walk(data);
+ return matches.find(p=>p.imageUrl&&p.price>0)||matches.find(p=>p.imageUrl)||matches.find(p=>p.price>0)||matches[0]||null;
+}
+function lowerPreviewUpdate(){
+ const row=[...lowerRows.querySelectorAll('.lowerRow')][lowerSelected];if(!row){lowerPreview.replaceChildren();return;}
+ const inputs=[...row.querySelectorAll('[data-index]')],val=i=>inputs[i]?.value.trim()||'';
+ const sku=val(1),existing=lowerFindProduct(sku),original=Number(existing?.originalPrice||existing?.price||0),price=Number(existing?.price||original);
+ lowerPreview.innerHTML=`<div class="lpImage"><img id="lpPhoto" alt="상품 이미지" style="display:none"><span id="lpNoPhoto">이미지 미등록</span></div><div class="lpBody"><label>표시 상품명<input id="lpName" placeholder="상품명을 입력하세요"></label><div class="lpMeta"><span id="lpSku"></span><span id="lpTag"></span></div><p id="lpDesc"></p><label class="lpUpload">이미지 선택 · AI 배경 제거<input id="lpFile" type="file" accept="image/*"></label><p id="lpAiStatus" role="status" class="lpHint">사진을 선택하면 AI 누끼를 자동 실행합니다.</p><div class="lpPriceFields"><label>정상가<input id="lpOriginal" type="number" min="0"></label><label>할인율 (%)<input id="lpRate" type="number" min="0" max="100" step="1"></label><label>할인가 (자동)<input id="lpPrice" type="number" readonly></label></div></div><div class="lpPrice"><small id="lpDiscount"></small><strong id="lpFinal"></strong><button type="button" id="lpSave">이 추천 상품 저장</button></div>`;
+ const q=id=>lowerPreview.querySelector('#'+id),name=q('lpName'),o=q('lpOriginal'),rate=q('lpRate'),sale=q('lpPrice');
+ name.value=val(4)||existing?.nameKo||existing?.name||'';q('lpSku').textContent=sku;q('lpTag').textContent=val(3);q('lpDesc').textContent=val(2);
+ o.value=original||'';rate.value=original>price?Math.round((1-price/original)*100):0;
+ const update=()=>{const base=Math.max(0,Number(o.value)||0),r=Math.min(100,Math.max(0,Number(rate.value)||0)),final=Math.round(base*(100-r)/100/10)*10;sale.value=final||0;q('lpDiscount').textContent=r>0?'-'+r+'%  ₩'+base.toLocaleString('ko-KR'):'';q('lpFinal').textContent=base?'₩'+final.toLocaleString('ko-KR'):'가격 미등록';};o.oninput=update;rate.oninput=update;update();
+ const img=q('lpPhoto'),showImage=src=>{if(!src||src.startsWith('dsis-idb:'))return;img.src=src;img.style.display='block';q('lpNoPhoto').style.display='none';};
+ const src=existing?.imageUrl||'';showImage(src);if(src.startsWith('dsis-idb:'))productImageGet(src.slice(9)).then(showImage).catch(()=>{});
+ let uploaded='';q('lpFile').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;const status=q('lpAiStatus');status.textContent='AI 배경 제거 처리 중...';q('lpSave').disabled=true;
+ try{const mod=await import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');const remove=mod.removeBackground||mod.default;const blob=await remove(file);const bitmap=await createImageBitmap(blob);const scale=Math.min(1,640/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();uploaded=canvas.toDataURL('image/png');showImage(uploaded);status.textContent='누끼 완료. 상품 저장을 눌러 적용하세요.';}
+ catch(err){uploaded='';status.textContent='AI 배경 제거 실패: '+err.message+' (이미지는 변경되지 않았습니다)';}finally{q('lpSave').disabled=false;}};
+ q('lpSave').onclick=async()=>{const id=val(1).toUpperCase();if(!id){alert('상품 품번(SKU)을 입력하세요.');return;}
+ inputs[4].value=name.value.trim();let product=lowerFindProduct(id);
+ if(!product){product={sku:id,nameKo:name.value.trim()||id,name:name.value.trim()||id,price:0,originalPrice:0,imageUrl:''};const group=lowerCat.value; if(!Array.isArray(recommendedGender[group+':'+lowerGender.value]))recommendedGender[group+':'+lowerGender.value]=[];recommendedGender[group+':'+lowerGender.value].push(product);}
+ product.nameKo=name.value.trim()||id;product.originalPrice=Math.max(0,Number(o.value)||0);product.price=Math.max(0,Number(sale.value)||0);
+ const copySku=(x)=>{if(!x||typeof x!=='object')return;if(x!==product&&String(x.sku||'').trim().toUpperCase()===id){x.nameKo=product.nameKo;x.originalPrice=product.originalPrice;x.price=product.price;if(product.imageUrl)x.imageUrl=product.imageUrl;}for(const v of Object.values(x))if(v&&typeof v==='object')copySku(v)};
+ if(uploaded){try{await productImagePut(imageKey(product),uploaded);product.imageUrl='dsis-idb:'+imageKey(product); const syncSku=(x)=>{if(!x||typeof x!=='object')return;if(x!==product&&String(x.sku||'').toUpperCase()===id){x.imageUrl=product.imageUrl;x.price=product.price;x.originalPrice=product.originalPrice;x.nameKo=product.nameKo;}for(const v of Object.values(x))if(v&&typeof v==='object')syncSku(v)};syncSku(data);syncSku(recommendedGender);}catch(err){alert('이미지 저장 실패: '+err.message);return;}}
+ copySku(data);copySku(recommendedGender);
+ window.DSIS_RECO_PRODUCTS[id]={sku:id,nameKo:product.nameKo,name:product.nameKo,price:product.price,originalPrice:product.originalPrice,imageUrl:product.imageUrl||'',tag:val(3)};
+ try{await productImagePut('reco:metadata:v2',window.DSIS_RECO_PRODUCTS)}catch(err){alert('추천 상품 저장 실패: '+err.message);return;}
+ try{localStorage.setItem(DATA_KEY,compactProductTree(data));localStorage.setItem(GENDER_EDIT_KEY,compactProductTree(recommendedGender));}catch(err){console.warn('상품 목록 캐시 저장 공간 부족. 추천 정보는 IndexedDB에 저장됨.',err)}
+ lowerPanel.querySelector('#lowerSave').click();lowerPreviewUpdate();};
+}
+
+let lowerSelected=0;
+let lowerDragIndex=-1;
+function lowerMoveTab(from,to){
+ const rows=[...lowerRows.querySelectorAll('.lowerRow')];
+ if(from<0||to<0||from>=rows.length||to>=rows.length||from===to)return;
+ const selected=rows[lowerSelected];const moved=rows[from];
+ lowerRows.insertBefore(moved,from<to?rows[to].nextSibling:rows[to]);
+ lowerSelected=[...lowerRows.children].indexOf(selected);
+ lowerRefreshTabs();
+ lowerPanel.querySelector('#lowerStatus').textContent='순서가 변경되었습니다. 이 추천 상품 저장을 눌러 확정하세요.';
+}
+function lowerRefreshTabs(){
+ const rows=[...lowerRows.querySelectorAll('.lowerRow')];
+ lowerSelected=Math.min(Math.max(0,lowerSelected),Math.max(0,rows.length-1));
+ lowerTabBar.replaceChildren();
+ rows.forEach((row,i)=>{
+   const b=document.createElement('button');b.type='button';
+   b.textContent=row.querySelector('[data-index="0"]')?.value.trim()||('추천 '+(i+1));
+   b.setAttribute('aria-pressed',String(i===lowerSelected));
+   b.onclick=()=>{lowerSelected=i;lowerRefreshTabs()};
+   b.draggable=true;b.title='드래그해서 순서 변경';b.dataset.orderIndex=String(i);
+   b.addEventListener('dragstart',e=>{lowerDragIndex=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))});
+   b.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='move'});
+   b.addEventListener('drop',e=>{e.preventDefault();const from=lowerDragIndex;if(from<0||from===i)return;lowerMoveTab(from,i)});
+   lowerTabBar.append(b);
+   row.style.display=i===lowerSelected?'block':'none';
+ });
+ lowerPreviewUpdate();
+}
+const oldLowerLoad=lowerLoad;
+lowerLoad=function(){lowerSelected=0;oldLowerLoad();lowerRefreshTabs()};
+const oldLowerRow=lowerRow;
+lowerRow=function(values=[]){oldLowerRow(values);const row=lowerRows.lastElementChild;
+ row.querySelector('[data-index="0"]').addEventListener('input',lowerRefreshTabs);row.querySelectorAll('[data-index]').forEach(x=>x.addEventListener('change',lowerPreviewUpdate));
+ row.querySelector('button').style.display='none';row.querySelector('button').addEventListener('click',()=>{lowerSelected=0;lowerRefreshTabs()});
+ lowerRefreshTabs();};
+// Existing selector listeners were registered before wrapping, so refresh on selection changes.
+lowerCat.addEventListener('change',()=>{lowerSelected=0;lowerRefreshTabs()});
+lowerGender.addEventListener('change',()=>{lowerSelected=0;lowerRefreshTabs()});lowerSport.addEventListener('change',()=>{lowerSelected=0;lowerRefreshTabs()});
+lowerPanel.querySelector('#lowerSave').style.display='none';lowerPanel.querySelector('#lowerAdd').style.display='none';lowerPanel.querySelector('#lowerAdd').onclick=()=>{lowerRow([]);lowerSelected=lowerRows.children.length-1;lowerRefreshTabs()};
+// Initial rows were created before tab behavior was installed.
+[...lowerRows.querySelectorAll('.lowerRow')].forEach(row=>{
+ row.querySelector('[data-index="0"]').addEventListener('input',lowerRefreshTabs);row.querySelectorAll('[data-index]').forEach(x=>x.addEventListener('change',lowerPreviewUpdate));
+ row.querySelector('button').style.display='none';row.querySelector('button').addEventListener('click',()=>{lowerSelected=0;lowerRefreshTabs()});
+});
+lowerRefreshTabs();
+const orderActions=document.createElement('div');orderActions.id='lowerOrderActions';orderActions.innerHTML='<span style="font-size:12px;color:#666">탭을 드래그하거나 선택 후 버튼으로 순서를 바꾸세요.</span> <button type="button" id="lowerMoveLeft">◀ 왼쪽</button> <button type="button" id="lowerMoveRight">오른쪽 ▶</button>';
+lowerTabBar.insertAdjacentElement('afterend',orderActions);
+orderActions.querySelector('#lowerMoveLeft').onclick=()=>lowerMoveTab(lowerSelected,lowerSelected-1);
+orderActions.querySelector('#lowerMoveRight').onclick=()=>lowerMoveTab(lowerSelected,lowerSelected+1);
+
+// Recommendation tabs: explicit add/delete actions; only the list changes, not product records.
+const tabActions=document.createElement('div');
+tabActions.id='lowerTabActions';
+tabActions.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin:10px 0';
+tabActions.innerHTML='<button type="button" id="lowerTabAdd" style="background:#111;color:#fff;border-radius:12px;padding:11px 16px">+ 추천 탭 추가</button><button type="button" id="lowerTabDelete" style="background:#fff;color:#b42318;border:1px solid #e2a8a2;border-radius:12px;padding:11px 16px">선택 탭 삭제</button><span id="lowerTabHint" role="status" style="font-size:12px;color:#666;align-self:center">변경 후 이 추천 상품 저장을 눌러 반영하세요.</span>';
+orderActions.insertAdjacentElement('afterend',tabActions);
+tabActions.querySelector('#lowerTabAdd').addEventListener('click',()=>{
+ if(lowerRows.children.length>=30){alert('추천 탭은 최대 30개까지 추가할 수 있습니다.');return;}
+ lowerRow(['새 추천 탭','','','','','']);
+ lowerSelected=lowerRows.children.length-1;
+ lowerRefreshTabs();
+ lowerRows.querySelectorAll('.lowerRow')[lowerSelected]?.querySelector('[data-index="0"]')?.focus();
+ tabActions.querySelector('#lowerTabHint').textContent='새 탭을 추가했습니다. 이름과 상품정보를 입력하고 저장하세요.';
+});
+tabActions.querySelector('#lowerTabDelete').addEventListener('click',()=>{
+ const rows=[...lowerRows.querySelectorAll('.lowerRow')];
+ if(rows.length<=1){alert('추천 탭은 최소 1개 남겨야 합니다.');return;}
+ const row=rows[lowerSelected];if(!row)return;
+ const label=row.querySelector('[data-index="0"]')?.value||'이 추천 탭';
+ if(!confirm('"'+label+'" 탭을 목록에서 삭제할까요?\n상품 원본 및 이미지는 삭제되지 않습니다.'))return;
+ row.remove();lowerSelected=Math.min(lowerSelected,lowerRows.children.length-1);
+ lowerRefreshTabs();
+ tabActions.querySelector('#lowerTabHint').textContent='탭을 목록에서 제외했습니다. 저장 전에는 다른 비즈/종목으로 이동하지 마세요.';
+});
+
+
+
+// Explicit recommendation-tab save and read-back verification.
+const tabSavePanel=document.createElement('section');tabSavePanel.id='dsisTabSavePanel';
+tabSavePanel.style.cssText='margin:12px 0;padding:14px;border:1px solid #ddd;border-radius:14px;background:#f8f9fb';
+tabSavePanel.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button type="button" id="dsisTabSaveNow" style="background:#111;color:white;border-radius:11px;padding:12px 18px;font-weight:800">💾 탭 구성 저장</button><button type="button" id="dsisTabVerify" style="background:white;border:1px solid #bbb;border-radius:11px;padding:12px 18px">👁 저장된 탭 확인</button><strong id="dsisTabSaveState" role="status" aria-live="polite" style="font-size:13px;color:#8a5700">변경 후 저장하세요.</strong></div><div id="dsisTabSavedList" style="font-size:13px;margin-top:9px;white-space:pre-wrap"></div>';
+tabActions.insertAdjacentElement('afterend',tabSavePanel);
+const tabState=tabSavePanel.querySelector('#dsisTabSaveState');
+const tabSavedList=tabSavePanel.querySelector('#dsisTabSavedList');
+function dsisCurrentTabRows(){return [...lowerRows.querySelectorAll('.lowerRow')].map(row=>[...row.querySelectorAll('[data-index]')].map(x=>x.value.trim()));}
+function dsisTabKey(){return [lowerCat.value,lowerGender.value,lowerIsSport()?lowerSport.value:''].join('/');}
+function dsisSavedConfig(){const c=lowerCat.value,g=lowerGender.value;return lowerIsSport()?SPORT_GENDER_FINDER[g]?.[lowerSport.value]:(g==='all'?FINDER[c]:GENDER_FINDER[c]?.[g]);}
+function dsisTabDirty(){tabState.textContent='🟡 저장되지 않은 변경사항';tabState.style.color='#8a5700';tabSavedList.textContent='';}
+function dsisTabVerify(){
+ try{
+  const raw=localStorage.getItem(LOWER_KEY);if(!raw)throw Error('저장된 추천 데이터가 없습니다.');
+  const obj=JSON.parse(raw);const c=lowerCat.value,g=lowerGender.value;
+  const cfg=lowerIsSport()?obj.sportGenderFinder?.[g]?.[lowerSport.value]:(g==='all'?obj.finder?.[c]:obj.genderFinder?.[c]?.[g]);
+  // Read-back path also supports legacy snapshot key names.
+  if(!cfg)throw Error("해당 영역의 저장 데이터가 없습니다.");
+  const actual=cfg;
+  const names=(actual?.moods||[]).map(r=>r[0]);
+  tabSavedList.textContent='저장된 탭 ('+names.length+'개): '+names.join('  |  ');
+  return names;
+ }catch(e){tabSavedList.textContent='저장 확인 실패: '+e.message;return null;}
+}
+tabSavePanel.querySelector('#dsisTabSaveNow').addEventListener('click',()=>{
+ const wanted=dsisCurrentTabRows().map(r=>r[0]);
+ if(wanted.some(n=>!n)){tabState.textContent='🔴 탭 이름을 모두 입력해 주세요.';tabState.style.color='#b42318';return;}
+ try{
+  lowerPanel.querySelector('#lowerSave').click();
+  const raw=localStorage.getItem(LOWER_KEY);if(!raw)throw Error('브라우저 저장 기록 없음');
+  const snap=JSON.parse(raw);const c=lowerCat.value,g=lowerGender.value;const cfg=lowerIsSport()?snap.sportGenderFinder?.[g]?.[lowerSport.value]:(g==='all'?snap.finder?.[c]:snap.genderFinder?.[c]?.[g]);const stored=cfg?.moods?.map(r=>r[0])||[];
+  if(JSON.stringify(stored)!==JSON.stringify(wanted))throw Error('저장된 탭 순서가 입력과 다릅니다.');
+  tabState.textContent='🟢 저장 완료 · '+stored.length+'개 탭 · '+new Date().toLocaleTimeString('ko-KR');tabState.style.color='#16713c';
+  tabSavedList.textContent='저장된 탭: '+stored.join('  |  ');
+ }catch(e){tabState.textContent='🔴 저장 실패: '+e.message;tabState.style.color='#b42318';}
+});
+tabSavePanel.querySelector('#dsisTabVerify').addEventListener('click',dsisTabVerify);
+lowerRows.addEventListener('input',dsisTabDirty);
+new MutationObserver(dsisTabDirty).observe(lowerRows,{childList:true});
+tabActions.querySelector('#lowerTabAdd').addEventListener('click',dsisTabDirty);
+tabActions.querySelector('#lowerTabDelete').addEventListener('click',dsisTabDirty);
+for(const selector of [lowerCat,lowerGender,lowerSport])selector.addEventListener('change',()=>{tabState.textContent='선택한 영역의 탭을 확인하세요.';tabState.style.color='#555';tabSavedList.textContent='';});
 
 function boxes(select,labels,cols){const wrap=document.createElement('div');wrap.className='choice-boxes';wrap.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;select.parentNode.insertBefore(wrap,select.nextSibling);function update(){wrap.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===select.value)))}for(const [value,label] of labels){const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.value=value;b.addEventListener('click',()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));update()});wrap.appendChild(b)}select.addEventListener('change',update);update();}
 boxes(document.getElementById('editCat'),[['footwear','FW · 신발'],['apparel','AP · 의류'],['equipment','EQ · 용품']],3);
 boxes(document.getElementById('editGender'),[['all','전체'],['men','남성'],['women','여성'],['kids','키즈']],4);
 boxes(document.getElementById('guideEditSport'),[['running','러닝'],['football','축구'],['tennis','테니스'],['basketball','농구'],['training','트레이닝']],5);
-function open(){mount.appendChild(s1);s1.hidden=false;setMode('top5');document.body.classList.add('product-edit-open');if(staff.open)staff.close();window.scrollTo(0,0);}
+function open(){mount.appendChild(s1);s1.hidden=false;setMode('recommended');document.body.classList.add('product-edit-open');if(staff.open)staff.close();window.scrollTo(0,0);}
 function close(){document.body.classList.remove('product-edit-open');originalParent.insertBefore(s1,originalNext);s1.hidden=true;window.scrollTo(0,0)}
 openBtn.addEventListener('click',open);document.getElementById('productEditBack').addEventListener('click',close);
 // Existing STAFF entry remains for the cheat sheet and counter; product editing uses a dedicated full page.
+
+const panel=document.createElement('section');panel.id='dsisExportPanel';panel.style.cssText='position:relative;z-index:2;margin:12px auto;background:#fff;color:#111;border:2px solid #111;border-radius:16px;padding:12px;box-shadow:0 8px 28px #0004;max-width:min(340px,90vw);font:14px Arial';
+panel.innerHTML='<strong>PC 관리자 · 매장 데이터 배포</strong><p style="font-size:12px;line-height:1.5">상품 저장 후 JSON을 다운로드하고 GitHub 저장소 루트에 dsis-store.json으로 업로드하세요.</p><button type="button" id="dsisExport" style="background:#111;color:white;border:0;border-radius:24px;padding:12px;width:100%;font-weight:bold">매장용 데이터 내보내기</button><div id="dsisExportStatus" role="status" style="white-space:pre-line;font-size:12px;margin-top:7px"></div>';
+(document.getElementById('productEditPage')||document.body).append(panel);
+document.getElementById('dsisExport').addEventListener('click',async()=>{
+ const status=document.getElementById('dsisExportStatus');status.textContent='데이터 준비 중...';
+ try{
+  if(typeof data==='undefined'||typeof recommendedGender==='undefined')throw Error('상품 데이터가 준비되지 않았습니다.');
+  if(typeof guideImagesLoad==='function')await guideImagesLoad();
+  const productData=JSON.parse(JSON.stringify(data));
+  const genders=JSON.parse(JSON.stringify(recommendedGender));
+  const missingImages=new Set();
+  const resolveImages=async(x)=>{if(!x||typeof x!=='object')return;if(Array.isArray(x)){for(const p of x)await resolveImages(p);return;}
+    if(typeof x.imageUrl==='string'&&x.imageUrl.startsWith(imageMarker)){
+      let v=null;try{v=await productImageGet(x.imageUrl.slice(imageMarker.length));}catch(e){console.warn('Image export read failed',x.sku,e);}
+      if(typeof v==='string'&&v.startsWith('data:image/'))x.imageUrl=v;
+      else{missingImages.add(x.sku||'SKU 미상');x.imageUrl='';}
+    }
+    for(const [k,v] of Object.entries(x))if(k!=='imageUrl'&&typeof v==='object')await resolveImages(v);
+  };
+  await resolveImages(productData);await resolveImages(genders);
+  const guide={images:{...SPORT_CUSTOM_IMAGES}};
+  for(const sport of SPORTS)guide[sport]={moods:JSON.parse(JSON.stringify(SPORT_FINDER[sport].moods))};
+  const recoProducts=structuredClone(window.DSIS_RECO_PRODUCTS||{});
+  for(const [id,p] of Object.entries(recoProducts))if(typeof p.imageUrl==='string'&&p.imageUrl.startsWith('dsis-idb:')){
+    const stored=await productImageGet(p.imageUrl.slice(9)).catch(()=>null);
+    if(stored)p.imageUrl=stored;else{p.imageUrl='';missingImages.add(id)}
+  }
+  const payload={schemaVersion:1,exportedAt:new Date().toISOString(),data:productData,recommendedGender:genders,guide,lowerRecommendations:lowerSnapshot(),recoProducts};
+  const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dsis-store.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  status.textContent='다운로드 완료. GitHub에 dsis-store.json을 업로드하세요.'+(missingImages.size?'\n이미지 누락 '+missingImages.size+'개 SKU: '+[...missingImages].join(', ')+' (해당 상품은 이미지 없이 내보냈습니다)':'\n모든 이미지 참조 확인 완료');
+ }catch(e){status.textContent='내보내기 실패: '+e.message;}
+});
+
+
+const imageCheck=document.createElement('button');imageCheck.type='button';imageCheck.textContent='상품 이미지 경로 점검 / 복구';imageCheck.style.cssText='margin-top:8px;padding:10px;border-radius:22px;border:1px solid #999;background:white;width:100%';panel.append(imageCheck);
+imageCheck.addEventListener('click',async()=>{const r=await dsisRepairProductImages();const targets=['IF0914-010','FB7962-010'];const found=[];const scan=x=>{if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(scan);return;}if(targets.includes(x.sku))found.push(x);for(const [k,v] of Object.entries(x))if(k!=='imageUrl'&&typeof v==='object')scan(v);};scan(data);scan(recommendedGender);const details=targets.map(sku=>{const arr=found.filter(x=>x.sku===sku);return sku+': '+(!arr.length?'현재 목록에 없음':arr.map(p=>p.imageUrl?.startsWith('data:image/')?'이미지 데이터 있음':p.imageUrl?.startsWith('dsis-idb:')?'PC 저장소 이미지 누락':p.imageUrl?'외부 경로: '+p.imageUrl:'이미지 경로 없음').join(', '));});document.getElementById('dsisExportStatus').textContent='복구 '+r.repaired+'개 / 저장소 누락 '+r.missing.length+'개\n'+details.join('\n');});
+// Shared JSON transport: read-only on pads, explicit import on editing PC.
+const jsonInput=document.createElement('input');jsonInput.type='file';jsonInput.accept='.json,application/json';jsonInput.style.display='none';panel.append(jsonInput);
+const importBtn=document.createElement('button');importBtn.type='button';importBtn.textContent='JSON 파일 불러오기 (PC 편집 복원)';importBtn.style.cssText='margin-top:8px;padding:10px;border-radius:22px;border:1px solid #999;background:white;width:100%';panel.append(importBtn);
+const refreshBtn=document.createElement('button');refreshBtn.type='button';refreshBtn.textContent='GitHub 최신 JSON 불러오기';refreshBtn.style.cssText=importBtn.style.cssText;panel.append(refreshBtn);
+const autoLabel=document.createElement('label');autoLabel.style.cssText='display:block;font-size:12px;margin-top:8px';autoLabel.innerHTML='<input type="checkbox" id="dsisAutoJson"> 패드 자동 갱신 (5분 간격)';panel.append(autoLabel);
+const msg=()=>document.getElementById('dsisExportStatus');
+function validatePayload(x){if(!x||x.schemaVersion!==1||!x.data||typeof x.data!=='object'||!x.recommendedGender||typeof x.recommendedGender!=='object')throw Error('지원하지 않는 DSIS JSON 형식입니다.');return x;}
+async function applyPayload(x,saveLocal){validatePayload(x);
+ const nextData=JSON.parse(JSON.stringify(x.data)),nextGender=JSON.parse(JSON.stringify(x.recommendedGender));
+ const walk=async(obj)=>{if(!obj||typeof obj!=='object')return;if(Array.isArray(obj)){for(const v of obj)await walk(v);return;}if(typeof obj.imageUrl==='string'){
+ if(obj.imageUrl.startsWith(imageMarker)){const stored=await productImageGet(obj.imageUrl.slice(imageMarker.length)).catch(()=>null);if(!stored)throw Error('JSON에 PC 전용 이미지 경로가 있습니다: '+(obj.sku||''));obj.imageUrl=stored;}
+ if(saveLocal&&obj.imageUrl.startsWith('data:image/'))await productImagePut(imageKey(obj),obj.imageUrl);
+ }for(const [k,v] of Object.entries(obj))if(k!=='imageUrl'&&typeof v==='object')await walk(v);};
+ await walk(nextData);await walk(nextGender);
+ // Save first for manual imports; never overwrite local edits on automatic tablet refresh.
+ if(saveLocal){localStorage.setItem(DATA_KEY,compactProductTree(nextData));localStorage.setItem(GENDER_EDIT_KEY,compactProductTree(nextGender));}
+ data=nextData;recommendedGender=nextGender;
+ if(x.recoProducts&&typeof x.recoProducts==='object'){
+   window.DSIS_RECO_PRODUCTS=structuredClone(x.recoProducts);
+   if(saveLocal)await productImagePut('reco:metadata:v2',window.DSIS_RECO_PRODUCTS);
+ }
+ if(x.lowerRecommendations){applyLowerConfig(x.lowerRecommendations);if(saveLocal)localStorage.setItem(LOWER_KEY,JSON.stringify(lowerSnapshot()));lowerLoad();}
+ if(x.guide){if(x.guide.images&&typeof x.guide.images==='object'){for(const [k,v] of Object.entries(x.guide.images)){if(typeof v==='string'&&v.startsWith('data:image/')){SPORT_CUSTOM_IMAGES[k]=v;if(saveLocal)await guideImagePut(k,v);}}}for(const sport of SPORTS){if(x.guide[sport]?.moods)SPORT_FINDER[sport].moods=x.guide[sport].moods;}}
+ sz=null;szOf=null;render();if(typeof editor==='function'&&saveLocal)editor();
+}
+importBtn.addEventListener('click',()=>jsonInput.click());
+jsonInput.addEventListener('change',async()=>{const file=jsonInput.files?.[0];if(!file)return;if(!confirm('현재 PC에 저장된 상품정보를 JSON 데이터로 교체합니다. 계속할까요?'))return;try{const obj=JSON.parse(await file.text());await applyPayload(obj,true);msg().textContent='JSON 불러오기 완료. 상품정보를 확인하세요.';}catch(e){msg().textContent='불러오기 실패: '+e.message;}finally{jsonInput.value='';}});
+let lastVersion='';let loading=false;
+async function refreshJson(){if(loading)return;loading=true;try{const response=await fetch('./dsis-store.json?t='+Date.now(),{cache:'no-store'});if(!response.ok)throw Error('GitHub JSON HTTP '+response.status);const text=await response.text();if(text===lastVersion)return;const obj=JSON.parse(text);await applyPayload(obj,false);lastVersion=text;msg().textContent='매장용 JSON 업데이트 완료: '+(obj.exportedAt||'날짜 없음');}catch(e){msg().textContent='최신 JSON 불러오기 실패: '+e.message;}finally{loading=false;}}
+refreshBtn.addEventListener('click',refreshJson);
+const auto=document.getElementById('dsisAutoJson');auto.checked=/iPad|Android/i.test(navigator.userAgent);
+let timer=null;function configure(){if(timer)clearInterval(timer);timer=null;if(auto.checked){refreshJson();timer=setInterval(refreshJson,300000);}}
+auto.addEventListener('change',configure);configure();
+
 })();
 </script>
-</body>
+<style>.edit label:has(input[data-size-label]),.edit [data-addsize]{display:none!important}.dsis-size-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px;margin-top:12px}.dsis-size-card{border:1px solid #ccc;border-radius:10px;padding:10px;background:white;font-size:12px}.dsis-size-card b{font-size:17px}.dsis-size-card small{display:block;overflow-wrap:anywhere;margin-top:4px}.dsis-size-card.no{background:#f4f4f4;color:#777}.dsis-bulk{margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fafafa}.dsis-bulk textarea{width:100%;box-sizing:border-box;min-height:95px}.dsis-bulk button{border:0;background:#111;color:white;padding:10px 16px;border-radius:22px;margin-top:7px}.dsis-bulk .msg{font-size:12px;white-space:pre-line;margin-top:8px}</style>
+<script>
+(function(){
+// Shoe size conversion lookup for standard Nike US footwear. Unmapped sizes are never guessed.
+const MEN={'3.5':225,'4':230,'4.5':235,'5':235,'5.5':240,'6':240,'6.5':245,'7':250,'7.5':255,'8':260,'8.5':265,'9':270,'9.5':275,'10':280,'10.5':285,'11':290,'11.5':295,'12':300,'12.5':305,'13':310,'14':320,'15':330,'16':340,'17':350,'18':360};
+const WOMEN={'4':210,'4.5':215,'5':220,'5.5':225,'6':230,'6.5':235,'7':240,'7.5':245,'8':250,'8.5':255,'9':260,'9.5':265,'10':270,'10.5':275,'11':280,'11.5':285,'12':290};
+const KIDS={'1C':70,'2C':80,'3C':90,'4C':100,'5C':110,'6C':120,'7C':130,'8C':140,'9C':150,'10C':160,'10.5C':165,'11C':170,'11.5C':175,'12C':180,'12.5C':185,'13C':190,'13.5C':195,'1Y':200,'1.5Y':205,'2Y':210,'2.5Y':215,'3Y':220,'3.5Y':225,'4Y':230,'4.5Y':235,'5Y':235,'5.5Y':240,'6Y':240,'6.5Y':245,'7Y':250};
+function mm(raw,g,c){const v=raw.trim().toUpperCase().replace(/^US\s*/,'');if(c==='apparel'){return /^(?:XXS|XS|S|M|L|XL|XXL|2XL|3XL|4XL|5XL|6XL)$/.test(v)?(v==='XXL'?'2XL':v):null;}if(c==='equipment')return /^[A-Z0-9. /+-]{1,24}$/.test(v)?v:null;if(/^\d{3}(?:MM)?$/.test(v))return String(parseInt(v));const n=(g==='kids'?KIDS:g==='women'?WOMEN:MEN)[v];return n?String(n):null;}
+function setup(){document.querySelectorAll('.edit').forEach(box=>{if(box.querySelector('.dsis-bulk')||!box.querySelector('[data-addsize]'))return;
+const panel=document.createElement('div');panel.className='dsis-bulk';panel.innerHTML='<b>사이즈 · UPC 일괄 붙여넣기</b><div style="font-size:12px">Nike.com 표에서 UPC / 사이즈 / YES·NO를 복사하세요. FW는 mm 변환, AP·EQ는 원래 사이즈 유지. NO도 기록하되 매장에는 숨깁니다.</div><textarea placeholder="00193152246850\t6\tYES\n00193152246867\t6.5\tYES"></textarea><button type="button">변환 및 적용</button><div class="msg" role="status"></div>';
+box.querySelector('[data-addsize]').before(panel);const cards=document.createElement('div');cards.className='dsis-size-cards';panel.append(cards);const showCards=()=>{cards.replaceChildren();for(const n of box.querySelectorAll('input[data-size-label]')){const j=n.dataset.sizeLabel,u=box.querySelector('input[data-size-upc=\"'+j+'\"]');if(!u)continue;const avail=u.dataset.avail==='no'?'NO':'YES';const card=document.createElement('div');card.className='dsis-size-card'+(avail==='NO'?' no':'');const title=document.createElement('b');title.textContent=n.value+(document.getElementById('editCat')?.value==='footwear'?'mm':'');const status=document.createElement('span');status.textContent=' · '+avail;const code=document.createElement('small');code.textContent='UPC '+u.value;card.append(title,status,code);cards.append(card);}};showCards();
+panel.querySelector('button').addEventListener('click',()=>{const gender=document.getElementById('editGender')?.value||'men';const raw=panel.querySelector('textarea').value;const parsed=[];const problems=[];
+const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).filter(x=>!/^UPC$|^사이즈$|^Nike\.com$/i.test(x));
+const isUPC=x=>/^\d{8,14}$/.test(x);
+let i=0;
+while(i<lines.length){
+ const line=lines[i];
+ // Nike.com copies a table as one value per line, sometimes including a dash column.
+ let cols=line.split(/\s+/).map(x=>x.trim()).filter(Boolean);
+ if(cols.length>=3){i++;}
+ else if(isUPC(line)){
+  const chunk=[line];i++;
+  while(i<lines.length && chunk.length<5 && !isUPC(lines[i])){chunk.push(lines[i]);i++;if(/^(YES|NO)$/i.test(chunk[chunk.length-1]))break;}
+  cols=chunk.filter(x=>x!=='-'&&x!=='—'&&x!=='–');
+ }else{problems.push((i+1)+'행: UPC가 아닙니다 ('+line+')');i++;continue;}
+ if(cols.length<3){problems.push((i)+'행: UPC / 사이즈 / YES·NO가 필요합니다');continue;}
+ const upc=cols[0],sz=cols[1],status=cols.find(x=>/^(YES|NO)$/i.test(x))?.toUpperCase();
+ const selected=document.getElementById('editCat')?.value||'footwear';const category=selected==='AP'?'apparel':selected==='EQ'?'equipment':selected;if(category==='apparel'&&/-(?:T|TT)$/i.test(sz)){continue;}const size=mm(sz,gender,category);
+ if(category==='apparel'&&!size){continue;}if(!isUPC(upc)||!size||!status){problems.push((i)+'행: UPC/사이즈/재고 확인 ('+sz+')');continue;}
+ parsed.push({upc,size,status});
+}
+if(problems.length){panel.querySelector('.msg').textContent='적용하지 않았습니다.\n'+problems.join('\n');return;}if(!parsed.length){panel.querySelector('.msg').textContent='붙여넣을 데이터가 없습니다.';return;}
+// Replace only size inputs in this product, leaving all other unsaved fields untouched.
+const existing=[...box.querySelectorAll('input[data-size-label]')];const container=existing[0]?.parentElement?.parentElement;if(!container){panel.querySelector('.msg').textContent='사이즈 영역을 찾지 못했습니다.';return;}
+for(const el of existing)el.parentElement.remove();
+for(const [j,r] of parsed.entries()){const row=document.createElement('label');row.style.cssText='display:flex;gap:8px;align-items:center;margin:6px 0';const a=document.createElement('input');a.className='field';a.dataset.sizeLabel=j;a.value=String(r.size);a.style.width='30%';const b=document.createElement('input');b.className='field';b.dataset.sizeUpc=j;b.dataset.avail=r.status==='YES'?'yes':'no';b.value=r.upc;b.style.width='70%';row.append(a,b);container.insertBefore(row,box.querySelector('[data-addsize]'));}
+showCards();panel.querySelector('.msg').textContent=parsed.length+'개 적용 (YES '+parsed.filter(x=>x.status==='YES').length+'개). 마지막에 이 제품 저장을 눌러주세요.';
+});});}
+const root=document.getElementById('s1')||document.body;new MutationObserver(()=>{if(!root.querySelector('.edit:not(:has(.dsis-bulk))'))return;setup();}).observe(root,{childList:true,subtree:true});setup();
+})();
+</script>
+<style>#lowerProductPreview .lpPriceFields{grid-template-columns:repeat(3,minmax(0,1fr))}#lowerProductPreview .lpBody>label:first-child{display:block;font-size:12px;font-weight:700}#lowerProductPreview #lpName{width:100%;font-size:21px;font-weight:800;background:#e7f0ff;border:0;border-radius:9px;padding:10px}#lowerProductPreview .lpPriceFields input{width:100%;min-width:0}#lowerProductPreview #lpPrice[readonly]{background:#f2f2f4}#lowerProductPreview .lpImage img{object-fit:contain}</style></body>
 </html>
